@@ -186,6 +186,7 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
 .cats button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:700}
 .cats button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.shop-clear{grid-column:1/-1}
 .item{border:2px solid var(--line);border-radius:14px;overflow:hidden;display:grid;background:var(--card)}
 .item.on{border-color:var(--red)}
 .item svg{width:100%;height:auto;display:block}
@@ -542,39 +543,34 @@ function ask(msg,ok='확인'){return new Promise(r=>{$('#askMsg').textContent=ms
 
 /* ---------- character ---------- */
 const SHOP=[
-  {id:'ch-simple',cat:'species',name:'심플 캐릭터',price:0},
+  {id:'ch-simple',cat:'species',name:'기본 캐릭터',price:0},
   {id:'ch-dog',cat:'species',name:'강아지',price:50},
   {id:'ch-monkey',cat:'species',name:'원숭이',price:60},
   {id:'ch-rabbit',cat:'species',name:'토끼',price:70},
   {id:'ch-cat',cat:'species',name:'고양이',price:80},
   {id:'ch-pig',cat:'species',name:'돼지',price:90},
-  {id:'c-yel',cat:'color',name:'노랑',price:0,v:'#ffd23f'},
-  {id:'c-mint',cat:'color',name:'민트',price:60,v:'#7ee0c3'},
-  {id:'c-pink',cat:'color',name:'분홍',price:60,v:'#ff9fb8'},
-  {id:'c-sky',cat:'color',name:'하늘',price:80,v:'#8fd0ff'},
-  {id:'c-lilac',cat:'color',name:'라일락',price:100,v:'#c6a8ff'},
-  {id:'h-none',cat:'hat',name:'없음',price:0},
+  {id:'h-santa',cat:'hat',name:'산타모자',price:100},
   {id:'h-ribbon',cat:'hat',name:'리본',price:80},
-  {id:'h-beanie',cat:'hat',name:'비니',price:100},
   {id:'h-grad',cat:'hat',name:'학사모',price:180},
   {id:'h-crown',cat:'hat',name:'왕관',price:300},
-  {id:'f-none',cat:'face',name:'없음',price:0},
-  {id:'f-glass',cat:'face',name:'동그란 안경',price:80},
   {id:'f-sun',cat:'face',name:'선글라스',price:120},
-  {id:'i-none',cat:'item',name:'없음',price:0},
+  {id:'f-glass',cat:'face',name:'안경',price:80},
+  {id:'f-rudolph',cat:'face',name:'루돌프 코',price:50},
   {id:'i-pencil',cat:'item',name:'연필',price:50},
   {id:'i-book',cat:'item',name:'문제집',price:70},
   {id:'i-trophy',cat:'item',name:'트로피',price:250},
-  {id:'b-paper',cat:'bg',name:'공책',price:0},
-  {id:'b-grid',cat:'bg',name:'모눈',price:60},
+  {id:'i-award',cat:'item',name:'상장',price:180},
+  {id:'i-exam',cat:'item',name:'시험지 · 100점',price:200},
+  {id:'b-grid',cat:'bg',name:'모눈',price:0},
   {id:'b-sunset',cat:'bg',name:'노을',price:120},
-  {id:'b-night',cat:'bg',name:'밤하늘',price:160}
+  {id:'b-night',cat:'bg',name:'밤하늘',price:160},
+  {id:'b-school',cat:'bg',name:'학교',price:180}
 ];
-const CATS=[['species','캐릭터'],['color','몸 색'],['hat','모자'],['face','얼굴'],['item','소품'],['bg','배경']];
-const DEF={species:'ch-simple',color:'c-yel',hat:'h-none',face:'f-none',item:'i-none',bg:'b-paper'};
+const CATS=[['species','캐릭터'],['hat','모자'],['face','얼굴'],['bg','배경'],['item','소품']];
+const DEF={species:'ch-simple',hat:'',face:'',item:'',bg:'b-grid'};
 const SI=id=>SHOP.find(s=>s.id===id);
 let gid=0;
-function charSVG(eq={}){
+function legacyCharSVG(eq={}){
   eq={...DEF,...eq};
   const k='g'+(++gid), col=(SI(eq.color)||SI(DEF.color)).v, species=eq.species, S='stroke="#1b1d22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"';
   const animal=({
@@ -645,7 +641,58 @@ function charSVG(eq={}){
   <ellipse cx="100" cy="186" rx="56" ry="7" fill="#000" opacity=".12"/>
   ${animal.tail}${animal.ears}${animal.limbs}${animal.body}${animal.head}${animal.clothes}${animal.features}${face}${hat}${item}</svg>`;
 }
-$('#heroChar').innerHTML=charSVG({...DEF,hat:'h-grad',item:'i-pencil'}).replace(/<rect width="200" height="200" fill="#fff6cf"\/>.*?<path d="M30 0V200"[^>]*\/>/,'');
+function charSVG(eq={}){
+  eq={...DEF,...eq};
+  const key='svg'+(++gid),species=eq.species;
+  const bg={
+    'b-grid':`<rect width="200" height="220" fill="#f5f7ff"/>${[20,40,60,80,100,120,140,160,180].map(v=>`<path d="M${v} 0V220M0 ${v}H200" stroke="#cedaf1" stroke-width="1.2"/>`).join('')}`,
+    'b-sunset':`<defs><linearGradient id="${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8390"/><stop offset="1" stop-color="#ffd17a"/></linearGradient></defs><rect width="200" height="220" fill="url(#${key})"/><circle cx="100" cy="174" r="55" fill="#fff0a8" opacity=".8"/>`,
+    'b-night':`<rect width="200" height="220" fill="#25274f"/>${[[24,30],[60,18],[160,26],[178,70],[20,90],[150,110],[40,150],[112,35],[74,92]].map(([x,y])=>`<path d="M${x} ${y-4}v8M${x-4} ${y}h8" stroke="#fff4ba" stroke-width="2"/>`).join('')}<circle cx="158" cy="48" r="19" fill="#fff1b7"/><circle cx="166" cy="41" r="17" fill="#25274f"/>`,
+    'b-school':`<rect width="200" height="220" fill="#dff3ff"/><path d="M0 176H200V220H0Z" fill="#9ad28d"/><path d="M37 178V91L100 53L163 91V178Z" fill="#fff3d4" stroke="#43302b" stroke-width="6" stroke-linejoin="round"/><path d="M27 94L100 47L173 94" fill="none" stroke="#d65d58" stroke-width="10" stroke-linejoin="round"/><rect x="83" y="130" width="34" height="48" rx="15" fill="#90c5ee" stroke="#43302b" stroke-width="5"/><path d="M55 108H70V124H55ZM130 108H145V124H130Z" fill="#90c5ee" stroke="#43302b" stroke-width="4"/>`
+  }[eq.bg]||'';
+  const S='stroke="#271c19" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"';
+  const animals={
+    'ch-dog':{name:'강아지',color:'#dfaa89',ears:`<path d="M63 48Q40 35 35 61Q31 91 60 100L76 76ZM137 48Q160 35 165 61Q169 91 140 100L124 76Z" fill="#dfaa89" ${S}/>`},
+    'ch-monkey':{name:'원숭이',color:'#bd805e',ears:`<circle cx="57" cy="68" r="18" fill="#bd805e" ${S}/><circle cx="57" cy="68" r="9" fill="#f3d9bd"/><circle cx="143" cy="68" r="18" fill="#bd805e" ${S}/><circle cx="143" cy="68" r="9" fill="#f3d9bd"/>`,face:`<ellipse cx="100" cy="78" rx="28" ry="24" fill="#f5dfc4"/>`,belly:`<ellipse cx="100" cy="144" rx="20" ry="25" fill="#f5dfc4"/>`},
+    'ch-rabbit':{name:'토끼',color:'#fffdf8',ears:`<path d="M77 48Q65 14 78 7Q91 3 96 43ZM104 43Q109 8 122 7Q136 12 123 49Z" fill="#fffdf8" ${S}/><path d="M81 39Q75 16 81 14Q87 13 90 39ZM109 39Q114 14 120 14Q125 17 118 40Z" fill="#f7b5ba"/>`},
+    'ch-cat':{name:'고양이',color:'#fffdf8',ears:`<path d="M62 65L62 21L96 48ZM138 65L138 21L104 48Z" fill="#fffdf8" ${S}/><path d="M70 48L69 32L86 46ZM130 48L131 32L114 46Z" fill="#f3b2b7"/>`},
+    'ch-pig':{name:'돼지',color:'#f59fb0',ears:`<path d="M65 49Q48 24 61 19Q78 19 91 43ZM135 49Q152 24 139 19Q122 19 109 43Z" fill="#f59fb0" ${S}/>`}
+  };
+  const animal=animals[species]||{name:'기본 캐릭터',color:'#ffe66f',ears:''};
+  const head=species==='ch-cat'
+    ?`<path d="M57 69L61 43L82 51Q100 43 118 51L139 43L143 69Q143 111 100 111Q57 111 57 69Z" fill="${animal.color}" ${S}/>`
+    :`<ellipse cx="100" cy="73" rx="45" ry="42" fill="${animal.color}" ${S}/>`;
+  const faceDeco={
+    'f-glass':`<g fill="#fff" fill-opacity=".26" stroke="#271c19" stroke-width="4"><circle cx="83" cy="70" r="12"/><circle cx="117" cy="70" r="12"/></g><path d="M95 69H105M71 68L64 65M129 68L136 65" fill="none" stroke="#271c19" stroke-width="4" stroke-linecap="round"/>`,
+    'f-sun':`<path d="M69 62H94Q98 62 98 67V74Q98 79 93 79H77Q70 79 69 72ZM102 67Q102 62 107 62H131L131 72Q130 79 123 79H107Q102 79 102 74Z" fill="#271c19" stroke="#271c19" stroke-width="4"/>`,
+    'f-rudolph':`<circle cx="100" cy="82" r="10" fill="#ed4b4b" stroke="#271c19" stroke-width="4"/><circle cx="97" cy="79" r="2.5" fill="#fff" opacity=".85"/>`
+  }[eq.face]||'';
+  const hat={
+    'h-santa':`<path d="M63 53Q73 17 106 14Q127 13 136 49Q107 38 63 53Z" fill="#e94b4b" ${S}/><path d="M63 53Q100 42 138 52L136 63Q99 54 62 64Z" fill="#fff4ec" ${S}/><circle cx="108" cy="13" r="9" fill="#fff4ec" ${S}/>`,
+    'h-ribbon':`<g transform="translate(137 48)"><path d="M0 0L-20-15V15Z" fill="#ff6684" ${S}/><path d="M0 0L20-15V15Z" fill="#ff6684" ${S}/><circle r="6" fill="#ff6684" ${S}/></g>`,
+    'h-grad':`<path d="M75 48Q100 56 125 48V57Q100 65 75 57Z" fill="#302d3a" ${S}/><path d="M100 27L145 43L100 59L55 43Z" fill="#302d3a" ${S}/><path d="M100 43L135 49V68" stroke="#ffd23f" stroke-width="4" fill="none"/><circle cx="135" cy="71" r="5" fill="#ffd23f"/>`,
+    'h-crown':`<path d="M69 53L64 24L86 41L100 17L114 41L136 24L131 53Z" fill="#ffd348" ${S}/><circle cx="100" cy="42" r="5" fill="#e94b4b"/><circle cx="82" cy="46" r="4" fill="#4b88cc"/><circle cx="118" cy="46" r="4" fill="#4b88cc"/>`
+  }[eq.hat]||'';
+  const item={
+    'i-pencil':`<g transform="translate(158 148) rotate(-23)"><rect x="-7" y="-48" width="14" height="52" rx="3" fill="#ffd348" ${S}/><path d="M-7 4H7L0 21Z" fill="#eac18e" ${S}/><rect x="-7" y="-55" width="14" height="10" rx="3" fill="#ef7690" ${S}/></g>`,
+    'i-book':`<g transform="translate(42 153) rotate(-9)"><rect x="-20" y="-29" width="40" height="55" rx="5" fill="#4c83c7" ${S}/><path d="M-10-12H10M-10-2H10M-10 8H5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-13-24V21" stroke="#ffd348" stroke-width="3"/></g>`,
+    'i-trophy':`<g transform="translate(159 150)"><path d="M-17-28H17V-11Q17 5 0 7Q-17 5-17-11Z" fill="#ffd348" ${S}/><path d="M-17-21H-26V-12Q-25-3-15-4M17-21H26V-12Q25-3 15-4" fill="none" ${S}/><path d="M0 7V18M-12 21H12" fill="none" stroke="#b87736" stroke-width="8" stroke-linecap="round"/></g>`,
+    'i-award':`<g transform="translate(43 151) rotate(-8)"><rect x="-23" y="-31" width="46" height="60" rx="4" fill="#fffdf8" ${S}/><path d="M-13-15H13M-13-5H13" stroke="#df5d5d" stroke-width="3"/><text x="0" y="6" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#b44646">상장</text><path d="M-6 28L-12 43L0 37L12 43L6 28Z" fill="#e45b62" ${S}/></g>`,
+    'i-exam':`<g transform="translate(43 151) rotate(-8)"><rect x="-23" y="-31" width="46" height="60" rx="4" fill="#fffdf8" ${S}/><path d="M-13-17H13M-13-9H0M-13 0H-7M-13 8H-7" stroke="#7b8b9b" stroke-width="2.5" stroke-linecap="round"/><text x="5" y="16" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#e34444">100점</text></g>`
+  }[eq.item]||'';
+  const tail=species==='ch-dog'||species==='ch-pig'
+    ?`<path d="M128 145Q153 142 148 161Q145 170 138 163" fill="none" stroke="#271c19" stroke-width="10" stroke-linecap="round"/><path d="M128 145Q153 142 148 161Q145 170 138 163" fill="none" stroke="${animal.color}" stroke-width="5" stroke-linecap="round"/>`:'';
+  const arms=`<path d="M75 128Q62 141 60 158M125 128Q138 141 140 158" fill="none" stroke="#271c19" stroke-width="25" stroke-linecap="round"/><path d="M75 128Q62 141 60 158M125 128Q138 141 140 158" fill="none" stroke="${animal.color}" stroke-width="17" stroke-linecap="round"/>`;
+  const legs=`<path d="M88 162L84 194M112 162L116 194" fill="none" stroke="#271c19" stroke-width="27" stroke-linecap="round"/><path d="M88 162L84 194M112 162L116 194" fill="none" stroke="${animal.color}" stroke-width="18" stroke-linecap="round"/>`;
+  const body=`<path d="M72 119Q100 107 128 119L128 157Q100 172 72 157Z" fill="${animal.color}" ${S}/>`;
+  const belly=species==='ch-monkey'?animal.belly:species==='ch-dog'?`<ellipse cx="100" cy="143" rx="20" ry="25" fill="#fff1df"/>`:'';
+  const stripes=species==='ch-cat'?`<path d="M88 43V58M100 40V56M112 43V58" stroke="#b7a99e" stroke-width="6" stroke-linecap="round"/>`:'';
+  const muzzle=species==='ch-pig'
+    ?`<ellipse cx="100" cy="83" rx="17" ry="12" fill="#f37f94" ${S}/><ellipse cx="94" cy="83" rx="2.5" ry="4" fill="#713f3b"/><ellipse cx="106" cy="83" rx="2.5" ry="4" fill="#713f3b"/>`
+    :`<path d="M94 85Q100 92 106 85" fill="none" stroke="#271c19" stroke-width="6" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${animal.name}">${bg}${tail}${animal.ears}${legs}${arms}${body}${belly}${head}${animal.face||''}${stripes}<circle cx="83" cy="70" r="5" fill="#271c19"/><circle cx="117" cy="70" r="5" fill="#271c19"/>${muzzle}${faceDeco}${hat}${item}</svg>`;
+}
+$('#heroChar').innerHTML=charSVG({...DEF,hat:'h-grad',item:'i-pencil'});
 
 /* ---------- auth ---------- */
 let mode='login';
@@ -663,7 +710,7 @@ $('#authForm').addEventListener('submit',async e=>{
   if(mode==='signup'){
     if(users[id])return err('이미 사용 중인 아이디예요.');
     const salt=uid();
-    users[id]={nick:nick||id,salt,hash:await hash(pw,salt),points:50,owned:Object.values(DEF),eq:{...DEF},review:null,streak:{last:'',n:0},created:Date.now()};
+    users[id]={nick:nick||id,salt,hash:await hash(pw,salt),points:50,owned:[DEF.species,DEF.bg],eq:{...DEF},review:null,streak:{last:'',n:0},created:Date.now()};
     saveUsers();toast('가입 선물 50P를 받았어요');
   }else{
     const u=users[id];
@@ -676,7 +723,11 @@ async function login(id){
   $('#auth').hidden=true;$('#main').hidden=false;
   probs=await P.all();
   const u=U();
-  u.eq={...DEF,...(u.eq||{})};u.owned=[...new Set([...(u.owned||[]),DEF.species])];u.nick=u.nick||id;
+  u.eq={...DEF,...(u.eq||{})};delete u.eq.color;
+  for(const key of ['species','hat','face','item','bg']){
+    if((key==='species'||key==='bg'||u.eq[key])&&!SHOP.some(s=>s.id===u.eq[key]&&s.cat===key))u.eq[key]=DEF[key];
+  }
+  u.owned=[...new Set([...(u.owned||[]),DEF.species,DEF.bg])];u.nick=u.nick||id;
   if(!u.subjects){
     u.subjects=[...new Set(probs.map(p=>p.subject).filter(Boolean))];
     const none=probs.filter(p=>!p.subject);
@@ -1157,14 +1208,18 @@ function renderChar(){
   const u=U();$('#bigChar').innerHTML=charSVG(u.eq);$('#pts2').textContent=u.points;
   $('#charTitle').textContent=u.nick+' 꾸미기';
   $('#cats').innerHTML=CATS.map(([c,l])=>`<button data-c="${c}" aria-pressed="${c===cat}">${l}</button>`).join('');
-  $('#items').innerHTML=SHOP.filter(s=>s.cat===cat).map(s=>{
+  const cards=SHOP.filter(s=>s.cat===cat).map(s=>{
     const own=u.owned.includes(s.id),on=u.eq[s.cat]===s.id;
     return `<div class="item ${on?'on':''}">${charSVG({...u.eq,[s.cat]:s.id})}<div><b>${esc(s.name)}</b>
       ${on?'<button disabled>착용 중</button>':own?`<button data-w="${s.id}">착용하기</button>`:`<button class="buy" data-b="${s.id}" ${u.points<s.price?'disabled':''}>${s.price}P 구매</button>`}</div></div>`}).join('');
+  const clear=['hat','face','item'].includes(cat)&&u.eq[cat]
+    ?'<div class="shop-clear"><button class="ghost" data-clear>장착 해제</button></div>':'';
+  $('#items').innerHTML=clear+cards;
 }
 $('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderChar()}});
 $('#items').addEventListener('click',async e=>{const u=U(),b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.dataset.w){const s=SI(b.dataset.w);u.eq[s.cat]=s.id;saveUsers()}
+  if(b.dataset.clear){u.eq[cat]='';saveUsers()}
+  else if(b.dataset.w){const s=SI(b.dataset.w);u.eq[s.cat]=s.id;saveUsers()}
   else if(b.dataset.b){const s=SI(b.dataset.b);if(u.points<s.price)return;
     if(!await ask(`${s.name}을(를) ${s.price}P에 살까요?`,'구매'))return;
     u.points-=s.price;u.owned.push(s.id);u.eq[s.cat]=s.id;saveUsers();toast(s.name+' 구매 완료!')}
