@@ -500,8 +500,12 @@ async function hash(pw,salt){
 let tt;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;t.style.animation='none';t.offsetHeight;t.style.animation='';clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
 const openD=id=>{$(id).hidden=false}, closeD=id=>{$(id).hidden=true};
-$$('.ovl').forEach(o=>{o.addEventListener('click',e=>{if(o.dataset.lock)return;if(e.target===o||e.target.closest('[data-close]'))o.hidden=true})});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=$$('.ovl').filter(o=>!o.hidden).pop();if(o&&!o.dataset.lock)o.hidden=true}});
+function dismissOverlay(o){
+  if(o.id==='saveDlg'){removeSavedPage(cur);renderTray()}
+  o.hidden=true;
+}
+$$('.ovl').forEach(o=>{o.addEventListener('click',e=>{if(o.dataset.lock)return;if(e.target===o||e.target.closest('[data-close]'))dismissOverlay(o)})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=$$('.ovl').filter(o=>!o.hidden).pop();if(o&&!o.dataset.lock)dismissOverlay(o)}});
 function ask(msg,ok='확인'){return new Promise(r=>{$('#askMsg').textContent=msg;$('#askOk').textContent=ok;openD('#askDlg');
   $('#askOk').onclick=()=>{closeD('#askDlg');r(true)};$('#askNo').onclick=()=>{closeD('#askDlg');r(false)}})}
 
@@ -669,7 +673,7 @@ function renderNotes(){
   const f=curSub, base=probs.filter(p=>!f||p.subject===f);
   const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
   const r=U().review, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / 3';
-  $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
+  $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>p.reviews.length>0&&!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
     .map(([n,l,h])=>`<div class="${h?'hot':''}"><b>${n}</b><span>${l}</span></div>`).join('');
   $('#grid').innerHTML=list.map(p=>{const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
     <span class="thumb"><img src="${url(p)}" alt="" loading="lazy"></span>
@@ -772,7 +776,7 @@ function renderTray(){
   $('#trayWrap').hidden=!tray.length;$('#trayN').textContent=tray.length+'장';
   $('#tray').innerHTML=tray.map(t=>`<div class="page" data-k="${t.key}"><img src="${t.url}" alt="${esc(t.name)} ${t.page}쪽" data-a="crop">
     <div class="pi"><small>${esc(t.name)} · ${t.page}쪽 ${t.saved?`<span class="saved">· ${t.saved}문제 저장됨</span>`:''}</small>
-    <div class="b"><button class="pri" data-a="crop">잘라서 저장</button><button class="ghost" data-a="rm" aria-label="빼기">빼기</button></div></div></div>`).join('');
+    <div class="b"><button class="pri" data-a="crop">편집</button><button class="ghost" data-a="rm" aria-label="빼기">빼기</button></div></div></div>`).join('');
 }
 $('#tray').addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.closest('.page').dataset.k,t=tray.find(x=>x.key===k);
   if(a.dataset.a==='rm'){URL.revokeObjectURL(t.url);tray=tray.filter(x=>x!==t);renderTray()}else openSave(t)});
@@ -786,6 +790,10 @@ $('#saveAll').onclick=async()=>{const left=tray.filter(t=>!t.saved);if(!left.len
 async function addProblem(t,blob,f){
   const p={id:uid(),user:me,blob,subject:f.subject,tags:f.tags,memo:f.memo,answer:f.answer,key:f.key||'',keyType:f.keyType||'short',keySrc:f.keySrc||'',source:`${t.name} ${t.page}쪽`,created:Date.now(),reviews:[],mastered:false};
   await P.put(p);probs.push(p);t.saved++;return p;
+}
+function removeSavedPage(t){
+  if(!t?.saved)return;
+  tray=tray.filter(x=>x!==t);URL.revokeObjectURL(t.url);
 }
 
 /* crop + save dialog */
@@ -814,8 +822,9 @@ async function doSave(more){
   upSub=v('subject');
   const np=await addProblem(cur,blob,{subject:v('subject'),tags:v('tags'),memo:v('memo'),answer:v('answer'),key,keyType:f.elements.ktype.value,keySrc:key?(f.dataset.ksrc||'user'):''});
   if(!key&&$('#autoKey').checked&&hasAI())queueKey(np);
-  renderTray();toast(`'${upSub}' 오답노트에 저장했어요`);
-  if(more){sel=null;drawSel();['tags','memo','answer','key'].forEach(k=>f.elements[k].value='');updPrev(f.elements.answer);f.dataset.ksrc='';keyNote(f,'')}else closeD('#saveDlg');
+  if(more){renderTray();sel=null;drawSel();['tags','memo','answer','key'].forEach(k=>f.elements[k].value='');updPrev(f.elements.answer);f.dataset.ksrc='';keyNote(f,'')}
+  else{removeSavedPage(cur);closeD('#saveDlg');renderTray()}
+  toast(`'${upSub}' 오답노트에 저장했어요`);
 }
 $('#saveForm').addEventListener('submit',e=>{e.preventDefault();doSave(false)});
 $('#saveMore').onclick=()=>doSave(true);
@@ -824,7 +833,12 @@ $('#saveMore').onclick=()=>doSave(true);
 const PT={ok:20,no:5,bonus:30,vok:1,vno:0};
 let revMode='home';
 function award(n,msg){U().points+=n;saveUsers();header();toast(`+${n}P ${msg}`)}
-function todaySet(){const r=U().review;return r&&r.date===today()?r:null}
+function todaySet(){
+  const r=U().review;
+  if(!r||r.date!==today())return null;
+  const ids=Array.isArray(r.ids)?r.ids.filter(id=>probs.some(p=>p.id===id)):[];
+  return ids.length||!probs.length?r:null;
+}
 const backBtn='<button class="ghost back" data-rev="home">← 복습 홈</button>';
 function renderReview(){({home:revHome,daily:renderDaily,vpick:renderVPick,vsolve:renderVSolve})[revMode]()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
