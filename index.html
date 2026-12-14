@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오답 스캔노트</title>
+<meta name="claude:search" content="PDF나 사진으로 받은 문제를 스캔해 오답노트로 저장하고 관리하는 학습 앱. 로그인하면 개인 문서함에서 문제를 과목·태그·메모로 정리하고, 정답을 입력하면 자동 채점되며(정답을 모르면 AI 예상 답안), 매일 무작위 3문제를 복습해 포인트를 모아 캐릭터를 꾸민다. 사용자 본인의 Claude·Gemini·GPT API 키로 AI 해설과 유사 변형 문제를 받고 수식을 렌더링한다. 노트 같은 노란 띠와 빨간 펜 색의 단일 HTML 앱.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14161b);--ink:light-dark(#1b1d22,#ecebe6);--mute:light-dark(#6a6e77,#9da1ab);
+--line:light-dark(#e6e3dc,#2d3038);--card:light-dark(#ffffff,#1c1f26);--soft:light-dark(#f7f6f2,#191c22);
+--yel:#ffd23f;--red:#e63946;--blue:light-dark(#2851a3,#86a8ff);--dark:#1b1d22}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+input,select,textarea{font-size:16px;width:100%;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{resize:vertical}
+label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
+label>input,label>textarea,label>select{color:var(--ink);font-weight:400}
+.pri,.ghost,.big{min-height:44px;padding:0 18px;border-radius:12px;font-weight:700;border:2px solid var(--dark)}
+.pri{background:var(--dark);color:#fff}
+:root[data-theme=dark] .pri{background:var(--yel);color:var(--dark);border-color:var(--yel)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pri{background:var(--yel);color:var(--dark);border-color:var(--yel)}}
+.ghost{background:transparent;border-color:var(--line)}
+.danger{color:var(--red)}
+.big{min-height:56px;font-size:18px;padding:0 28px;background:var(--red);color:#fff;border-color:var(--red);font-family:Jua,sans-serif;font-weight:400}
+.hint{font-size:14px;color:var(--mute);margin:0}
+.sp{flex:1}
+
+/* auth */
+#auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#auth .hero{background:var(--yel);color:var(--dark);display:grid;place-content:center;justify-items:center;padding:40px 24px;gap:18px;text-align:center}
+#auth .hero svg{width:min(340px,70vw);height:auto}
+#auth .hero h1{font-size:clamp(36px,6vw,52px)}
+#auth .hero p{margin:0;max-width:30em}
+#auth .side{display:grid;place-content:center;padding:40px 24px}
+#authForm{width:min(380px,100%);display:grid;gap:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--dark);border-radius:12px;overflow:hidden}
+:root[data-theme=dark] .seg{border-color:var(--line)}
+.seg button{min-height:44px;border:0;background:transparent;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--dark);color:#fff}
+#aErr{color:var(--red);font-size:14px;margin:0;min-height:1.4em}
+@media(max-width:760px){#auth{grid-template-columns:1fr}#auth .hero{padding:32px 20px}#auth .hero svg{width:200px}}
+
+/* top */
+.top{background:var(--yel);color:var(--dark);position:sticky;top:0;z-index:5}
+.top .in{max-width:1240px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-size:26px}
+nav{display:flex;gap:4px;overflow-x:auto;order:3;flex-basis:100%}
+nav button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:transparent;font-weight:700;color:var(--dark)}
+nav button[aria-current=true]{background:var(--dark);color:var(--yel)}
+@media(min-width:900px){nav{order:0;flex-basis:auto;margin-left:12px}}
+.who{margin-left:auto;display:flex;align-items:center;gap:10px;font-weight:700}
+.who .av{width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid var(--dark);background:#fff}
+.who .av svg{width:100%;height:100%;display:block}
+.pts{background:var(--dark);color:var(--yel);border-radius:999px;padding:4px 12px;font-family:Jua,sans-serif;font-size:18px}
+.who .ghost{border-color:var(--dark);min-height:38px;padding:0 12px;font-size:14px;color:var(--dark)}
+
+main{max-width:1240px;margin:auto;padding:24px 16px 64px}
+.head{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:18px}
+.head h1{font-size:clamp(30px,5vw,42px)}
+.head .tools{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.head .tools input{width:auto;flex:1 1 200px}.head .tools select{width:auto}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:3px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:22px}
+.stats div{padding:12px 4px}
+.stats b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(28px,5vw,40px);line-height:1}
+.stats span{font-size:14px;color:var(--mute)}
+.stats .hot b{color:var(--red)}
+
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{display:grid;text-align:left;padding:0;border:2px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;transition:border-color .15s}
+.card:hover{border-color:var(--ink)}
+.thumb{display:block;aspect-ratio:4/3;background:#fff;border-bottom:2px solid var(--line);overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.meta{display:grid;gap:4px;padding:12px 14px 14px}
+.meta .row{display:flex;gap:6px;align-items:center}
+.chip{background:var(--yel);color:var(--dark);border-radius:6px;padding:1px 8px;font-size:14px}
+.ok{color:var(--blue);font-weight:700;font-size:14px;margin-left:auto}
+.meta .tags{font-size:14px;color:var(--blue)}
+.meta .memo{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta small .nk{color:var(--red);font-weight:700}
+.meta small{font-size:13px;color:var(--mute)}
+.empty{text-align:center;padding:56px 16px;border:2px dashed var(--line);border-radius:16px;display:grid;gap:14px;justify-items:center}
+.empty h2{font-size:28px}
+
+/* scan */
+.drop{border:3px dashed var(--ink);border-radius:18px;padding:36px 20px;text-align:center;display:grid;gap:12px;justify-items:center;background:var(--soft)}
+.drop.over{background:var(--yel);color:var(--dark)}
+.drop h2{font-size:28px}
+.drop .opt{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)}
+.drop .opt input{width:20px;height:20px}
+.prog{margin:16px 0;display:grid;gap:6px}
+.prog .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.trayhead{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:26px 0 14px}
+.trayhead h2{font-size:26px;margin-right:auto}
+.trayhead label{width:160px}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.page{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:grid}
+.page img{width:100%;aspect-ratio:1/1.3;object-fit:cover;object-position:top;background:#fff;border-bottom:2px solid var(--line);cursor:zoom-in}
+.page .pi{padding:10px 12px;display:grid;gap:8px}
+.page .pi small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page .pi .b{display:flex;gap:6px}
+.page .pi .b button{min-height:40px;flex:1;padding:0 8px;font-size:14px}
+.saved{color:var(--blue);font-weight:700}
+
+/* dialogs */
+.ovl{position:fixed;inset:0;background:rgba(15,16,20,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg{background:var(--bg);border-radius:18px;padding:22px;width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dlg.wide{width:min(1040px,100%)}
+.dlg h2{font-size:26px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.two form{display:grid;gap:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cropwrap{background:var(--soft);border-radius:12px;padding:10px;text-align:center;overflow:auto;max-height:72vh}
+.cropbox{position:relative;display:inline-block;line-height:0;touch-action:none;cursor:crosshair;user-select:none}
+.cropbox img{max-width:100%;max-height:66vh;display:block;pointer-events:none;-webkit-user-drag:none}
+#sel{position:absolute;border:3px solid var(--red);background:rgba(230,57,70,.12);box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.imgwrap{background:#fff;border:2px solid var(--line);border-radius:12px;overflow:auto;max-height:72vh}
+.imgwrap img{width:100%;display:block}
+
+/* review */
+.revintro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;background:var(--yel);color:var(--dark);border-radius:22px;padding:32px}
+.revintro h1{font-size:clamp(34px,6vw,52px)}
+.revintro p{margin:10px 0 20px}
+.revintro ol{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.revintro li{background:#fff;border:2px solid var(--dark);border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.revintro li b{font-family:Jua,sans-serif;font-weight:400;font-size:24px;color:var(--red)}
+@media(max-width:760px){.revintro{grid-template-columns:1fr;padding:22px}}
+.steps{display:flex;gap:8px;margin-bottom:14px}
+.steps span{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.steps .o{background:var(--blue)}.steps .x{background:var(--red)}.steps .c{background:var(--ink)}
+.revq{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.revq{grid-template-columns:1fr}}
+.revq .imgwrap{max-height:none}
+.revside{display:grid;gap:14px;position:sticky;top:130px}
+.revside h2{font-size:30px}
+.ansbox{border:2px solid var(--ink);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+.ansbox>b{font-size:13px;color:var(--mute);font-weight:500}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.judge button{min-height:64px;border-radius:14px;font-family:Jua,sans-serif;font-size:20px;border:0;color:#fff}
+.judge .y{background:var(--blue)}.judge .n{background:var(--red)}
+:root[data-theme=dark] .judge .y{color:var(--dark)}
+.sum{display:grid;gap:22px}
+.sum .revintro svg{display:block;width:100%;max-width:260px;height:auto;margin:auto;border-radius:16px;border:3px solid var(--dark)}
+.sum .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.sum .res div{border:2px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.sum .res img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;display:block;background:#fff}
+.sum .res span{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:Jua,sans-serif;font-size:24px;color:#fff}
+.sum .res .o{background:var(--blue)}.sum .res .x{background:var(--red)}
+
+/* character */
+.charlay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:28px;align-items:start}
+@media(max-width:820px){.charlay{grid-template-columns:1fr}}
+.stage{background:var(--yel);color:var(--dark);border-radius:22px;padding:24px;display:grid;justify-items:center;gap:10px;position:sticky;top:130px}
+@media(max-width:820px){.stage{position:static}}
+.stage svg{width:100%;max-width:380px;height:auto;border-radius:16px;border:3px solid var(--dark)}
+.stage p{margin:0;font-size:18px}.stage p b{font-family:Jua,sans-serif;font-weight:400;font-size:32px}
+.subtabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px;padding-bottom:2px}
+.subtabs button{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:700}
+.subtabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.subtabs button small{font-weight:500;opacity:.7;margin-left:4px}
+.subtabs .add{border-style:dashed;color:var(--blue)}
+.subtools{display:flex;gap:8px;margin:-6px 0 18px}
+.subtools button{min-height:40px;font-size:14px;padding:0 14px}
+.subpick{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-left:auto}
+.subpick label{width:220px}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.cats button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:700}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.item{border:2px solid var(--line);border-radius:14px;overflow:hidden;display:grid;background:var(--card)}
+.item.on{border-color:var(--red)}
+.item svg{width:100%;height:auto;display:block}
+.item div{padding:8px 10px;display:grid;gap:6px}
+.item b{font-size:15px}
+.item button{min-height:40px;border-radius:10px;font-weight:700;border:2px solid var(--ink);background:transparent;font-size:14px}
+.item button.buy{background:var(--ink);color:var(--bg)}
+.item button:disabled{opacity:.45;cursor:not-allowed}
+
+/* answer keys + grading */
+.keyrow{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.kk{flex:1 1 150px}.kt{width:130px}
+.aikey{min-height:44px;color:var(--blue);border-color:var(--blue)}
+.keynote{color:var(--blue)}
+.trayhead .opt2{width:auto;display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.opt2 input{width:20px;height:20px}
+.picks{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.pick{width:56px;height:56px;border-radius:50%;border:2px solid var(--ink);background:transparent;font-family:Jua,sans-serif;font-size:24px}
+.pick:hover{background:var(--yel);color:var(--dark)}
+.ansform{display:grid;gap:10px}
+#after>*+*{margin-top:12px}#after .vres{margin:0}
+.nokey .btns{margin-top:10px}
+/* saved wrong variants */
+.varbox{border:2px solid var(--red);border-radius:14px;padding:14px 16px;display:grid;gap:10px;margin-top:14px}
+.varbox .aih>b{color:var(--red)}
+.varbox .aih button{border-color:var(--red);color:var(--red)}
+.varbox details{border-top:1px solid var(--line);padding-top:10px}
+.varbox details>*+*{margin-top:10px}
+.varbox summary{cursor:pointer;font-weight:700}.varbox summary small{color:var(--mute);font-weight:400;margin-left:6px}
+.varbox .danger{min-height:38px;font-size:14px}
+.sv{color:var(--red);font-weight:500;font-size:13px;margin-left:auto}
+/* review home + variants */
+.back{min-height:40px;font-size:14px;margin-bottom:14px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.modes{grid-template-columns:1fr}}
+.mode{border-radius:22px;padding:28px;display:grid;gap:16px;align-content:start}
+.mode h2{font-size:clamp(30px,4vw,40px)}.mode p{margin:0}
+.mode.daily{background:var(--yel);color:var(--dark)}
+.mode.var{background:#2851a3;color:#fff}.mode.var .hint{color:#dfe7ff}
+.mode ol{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.mode li{background:#fff;color:var(--dark);border:2px solid var(--dark);border-radius:12px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.mode li b{font-family:Jua,sans-serif;font-weight:400;font-size:22px;color:var(--red)}
+.mode.var li b{color:#2851a3}
+.mode .big{justify-self:start}
+.mode.var .big{background:#fff;color:#2851a3;border-color:#fff}
+.mode.var .big.line{background:transparent;color:#fff}
+.big.blue{background:#2851a3;border-color:#2851a3;color:#fff}
+.big.dk{background:transparent;color:var(--dark);border-color:var(--dark)}
+.big:disabled{opacity:.45;cursor:not-allowed}
+.vbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:8px}.vbar label{width:150px}
+.card.picked{border-color:#2851a3;box-shadow:0 0 0 3px #2851a3}
+.vq{border:2px solid var(--ink);border-radius:16px;padding:22px;display:grid;gap:16px;background:var(--card)}
+.qtext{font-size:18px;line-height:1.75}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:transparent;min-height:48px;font-size:16px}
+.choice>b{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:14px}
+.choice .rich p{margin:0}
+.choice:hover:not(:disabled){border-color:var(--ink)}
+.choice:disabled{cursor:default}
+.choice.right{border-color:var(--blue);background:rgba(40,81,163,.12)}
+.choice.wrong{border-color:var(--red);background:rgba(230,57,70,.12)}
+.choice.mine{border-color:var(--ink)}
+.vres{font-family:Jua,sans-serif;font-size:26px;margin:0 0 10px}.vres.o{color:var(--blue)}.vres.x{color:var(--red)}
+.srcfig summary{cursor:pointer;font-weight:700;padding:8px 0}.srcfig .imgwrap{max-height:50vh}
+.vsum .imgwrap{max-height:320px;background:#fff}
+.vlist{display:grid;gap:12px;margin-top:22px}
+.vlist details{border:2px solid var(--line);border-radius:14px;padding:12px 16px}
+.vlist details>*+*{margin-top:12px}
+.vlist summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:10px}
+.mk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:Jua,sans-serif;font-weight:400}
+.mk.o{background:var(--blue)}.mk.x{background:var(--red)}
+.clist{margin:0;padding-left:1.6em;display:grid;gap:4px}.clist p{margin:0}.clist li.right{color:var(--blue);font-weight:700}
+/* ai + math */
+.aibox{border:2px solid var(--blue);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.aih{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.aih>b{font-family:Jua,sans-serif;font-weight:400;font-size:21px;color:var(--blue)}
+.aih small{color:var(--mute);font-size:13px}
+.aih button{min-height:40px;font-size:14px;border-color:var(--blue);color:var(--blue)}
+.rich p{margin:0 0 8px}.rich p:last-child{margin:0}
+.rich h4{margin:14px 0 6px;font-size:17px}
+.rich .li{padding-left:1.2em;position:relative}.rich .li::before{content:'•';position:absolute;left:.3em}
+.rich .katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0;margin:6px 0}
+.err{color:var(--red);margin:0}
+.mathprev{border:1px dashed var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font-weight:400;font-size:15px}
+.mathprev::before{content:'미리보기';display:block;font-size:12px;color:var(--mute)}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg3 button{min-height:44px;border:0;background:transparent;font-weight:700}
+.seg3 button[aria-pressed=true]{background:var(--blue);color:#fff}
+.krow{display:flex;gap:8px}.krow input{flex:1}.krow button{flex:none}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--dark);color:var(--yel);padding:12px 22px;border-radius:999px;font-family:Jua,sans-serif;font-size:20px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+@media(prefers-reduced-motion:no-preference){#toast{animation:pop .25s ease-out}@keyframes pop{from{transform:translate(-50%,16px);opacity:0}}}
+</style>
+</head>
+<body>
+
+<section id="auth">
+  <div class="hero">
+    <div id="heroChar"></div>
+    <h1>오답 스캔노트</h1>
+    <p>PDF로 받은 문제를 스캔해 나만의 오답노트로 정리하고, 매일 3문제씩 다시 풀며 포인트를 모아 캐릭터를 꾸며요.</p>
+  </div>
+  <div class="side">
+    <form id="authForm" autocomplete="on">
+      <div class="seg" role="group" aria-label="로그인 방식">
+        <button type="button" id="mLogin" aria-pressed="true">로그인</button>
+        <button type="button" id="mSign" aria-pressed="false">회원가입</button>
+      </div>
+      <label>아이디<input id="aId" autocomplete="username" required placeholder="영문 소문자·숫자 3~20자"></label>
+      <label id="nickRow" hidden>닉네임<input id="aNick" maxlength="12" placeholder="캐릭터 이름"></label>
+      <label>비밀번호<input id="aPw" type="password" autocomplete="current-password" required placeholder="4자 이상"></label>
+      <p id="aErr" role="alert"></p>
+      <button class="pri" id="aGo">로그인</button>
+      <p class="hint">계정과 문서는 이 브라우저 안에만 저장돼요.</p>
+    </form>
+  </div>
+</section>
+
+<div id="main" hidden>
+  <header class="top"><div class="in">
+    <span class="brand">오답 스캔노트</span>
+    <nav>
+      <button data-v="notes">오답노트</button>
+      <button data-v="scan">스캔 업로드</button>
+      <button data-v="review">복습하기</button>
+      <button data-v="char">내 캐릭터</button>
+    </nav>
+    <div class="who">
+      <span class="av" id="miniChar"></span>
+      <span id="nick"></span>
+      <span class="pts"><span id="pts">0</span>P</span>
+      <button class="ghost" id="aiBtn">AI 설정</button>
+      <button class="ghost" id="logout">로그아웃</button>
+    </div>
+  </div></header>
+
+  <main>
+    <section id="v-notes" class="view">
+      <div class="head">
+        <h1>내 오답노트</h1>
+        <div class="tools">
+          <input type="search" id="q" placeholder="과목·태그·메모 검색" aria-label="검색">
+          <select id="fSt" aria-label="상태"><option value="">전체</option><option value="open">복습 중</option><option value="done">완료</option></select>
+        </div>
+      </div>
+      <div class="subtabs" id="subTabs" role="group" aria-label="과목"></div>
+      <div class="subtools" id="subTools" hidden><button class="ghost" data-st="ren">과목 이름 바꾸기</button><button class="ghost danger" data-st="del">과목 삭제</button></div>
+      <div class="stats" id="stats"></div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <h2>아직 저장된 문제가 없어요</h2>
+        <p class="hint">틀린 문제가 담긴 PDF나 사진을 올려 스캔해 보세요.</p>
+        <button class="pri" data-go="scan">스캔 업로드로 가기</button>
+      </div>
+    </section>
+
+    <section id="v-scan" class="view" hidden>
+      <div class="head"><h1>문제 스캔하기</h1>
+        <div class="subpick"><label>저장할 과목<select id="upSub"></select></label><button class="ghost" data-add-sub>+ 과목 추가</button></div></div>
+      <div class="drop" id="drop">
+        <h2>PDF나 사진을 여기에 끌어다 놓으세요</h2>
+        <p class="hint">여러 파일을 한 번에 올릴 수 있어요. 페이지마다 스캔된 이미지가 아래에 나타나요.</p>
+        <input type="file" id="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+        <button class="pri" id="pick">파일 선택</button>
+        <label class="opt"><input type="checkbox" id="enh" checked> 스캔 보정 (흑백 · 배경 하얗게 · 글씨 진하게)</label>
+      </div>
+      <div class="prog" id="prog" hidden><div class="bar"><i id="progBar"></i></div><span class="hint" id="progTxt"></span></div>
+      <div id="trayWrap" hidden>
+        <div class="trayhead">
+          <h2>스캔된 페이지 <span id="trayN"></span></h2>
+          <label class="opt2"><input type="checkbox" id="autoKey" checked> 정답 없이 저장하면 AI가 예상 답안 채우기</label>
+          <button class="ghost" id="saveAll">남은 페이지 통째로 저장</button>
+          <button class="ghost danger" id="clearTray">비우기</button>
+        </div>
+        <p class="hint" style="margin-bottom:14px">페이지를 눌러 문제 부분만 잘라 저장하세요. 한 페이지에서 여러 문제를 잘라낼 수 있어요.</p>
+        <div class="tray" id="tray"></div>
+      </div>
+    </section>
+
+    <section id="v-review" class="view" hidden><div id="rev"></div></section>
+
+    <section id="v-char" class="view" hidden>
+      <div class="charlay">
+        <div class="stage"><div id="bigChar"></div><p><b id="pts2">0</b> 포인트</p><p class="hint" style="color:#4a4d55">복습으로 포인트를 모아 아이템을 사요.</p></div>
+        <div>
+          <div class="head"><h1>캐릭터 꾸미기</h1></div>
+          <div class="cats" id="cats"></div>
+          <div class="items" id="items"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+
+<div class="ovl" id="saveDlg" hidden><div class="dlg wide">
+  <h2>문제로 저장</h2>
+  <div class="two">
+    <div class="cropwrap"><div class="cropbox" id="cropBox"><img id="cropImg" alt="스캔된 페이지"><div id="sel" hidden></div></div></div>
+    <form id="saveForm">
+      <p class="hint">문제 부분을 드래그해 선택하세요. 선택하지 않으면 페이지 전체가 저장돼요.</p>
+      <label>과목<select name="subject"></select></label>
+      <label>단원 · 태그<input name="tags" placeholder="예: 이차함수, 최댓값"></label>
+      <label>틀린 이유<textarea name="memo" rows="3" placeholder="예: 꼭짓점 좌표 부호 실수"></textarea></label>
+      <div class="keyrow"><label class="kk">정답<input name="key" autocomplete="off" placeholder="예: 3 또는 2/3"></label>
+        <label class="kt">형식<select name="ktype"><option value="short">주관식</option><option value="choice">객관식 번호</option></select></label>
+        <button type="button" class="ghost aikey" data-aikey>AI 예상 답안</button></div>
+      <p class="hint keynote" hidden></p>
+      <label>풀이 · 메모<textarea name="answer" rows="3" data-prev placeholder="선택 · 수식은 $x^2+1$ 처럼 $로 감싸 입력"></textarea><div class="mathprev rich" hidden></div></label>
+      <div class="btns">
+        <button type="button" class="ghost" data-close>닫기</button>
+        <span class="sp"></span>
+        <button type="button" class="ghost" id="saveMore">저장 후 계속 자르기</button>
+        <button class="pri">저장</button>
+      </div>
+    </form>
+  </div>
+</div></div>
+
+<div class="ovl" id="detDlg" hidden><div class="dlg wide">
+  <div class="two">
+    <div class="imgwrap"><img id="detImg" alt="문제 이미지"></div>
+    <form id="detForm">
+      <h2>문제 정보</h2>
+      <label>과목<select name="subject"></select></label>
+      <label>단원 · 태그<input name="tags"></label>
+      <label>틀린 이유<textarea name="memo" rows="3"></textarea></label>
+      <div class="keyrow"><label class="kk">정답<input name="key" autocomplete="off" placeholder="예: 3 또는 2/3"></label>
+        <label class="kt">형식<select name="ktype"><option value="short">주관식</option><option value="choice">객관식 번호</option></select></label>
+        <button type="button" class="ghost aikey" data-aikey>AI 예상 답안</button></div>
+      <p class="hint keynote" hidden></p>
+      <label>풀이 · 메모<textarea name="answer" rows="4" data-prev placeholder="선택 · 수식은 $x^2+1$ 처럼 $로 감싸 입력"></textarea><div class="mathprev rich" hidden></div></label>
+      <p class="hint" id="detHist"></p>
+      <div class="btns">
+        <button type="button" class="ghost danger" id="detDel">삭제</button>
+        <button type="button" class="ghost" id="detDone"></button>
+        <span class="sp"></span>
+        <button type="button" class="ghost" data-close>닫기</button>
+        <button class="pri">저장</button>
+      </div>
+    </form>
+  </div>
+  <div id="detAi"></div>
+  <div id="detVars"></div>
+</div></div>
+
+<div class="ovl" id="subDlg" data-lock="1" hidden><div class="dlg">
+  <form id="subForm" style="display:grid;gap:14px">
+    <h2 id="subTitle">과목 추가</h2>
+    <p class="hint" id="subHint">오답노트는 과목별로 나뉘어 관리돼요. 먼저 공부할 과목 하나를 정해 주세요. 과목은 나중에 언제든 더 추가할 수 있어요.</p>
+    <label>과목 이름<input id="subName" maxlength="20" placeholder="예: 수학, 영어 문법, 정보처리기사"></label>
+    <p id="subErr" style="color:var(--red);font-size:14px;margin:0;min-height:1.4em"></p>
+    <div class="btns"><span class="sp"></span><button type="button" class="ghost" id="subCancel">취소</button><button class="pri" id="subOk">추가</button></div>
+  </form>
+</div></div>
+
+<div class="ovl" id="aiDlg" hidden><div class="dlg">
+  <form id="aiForm" style="display:grid;gap:14px">
+    <h2>AI 설정</h2>
+    <p class="hint">내 API 키로 AI 해설을 받아요. 사용한 만큼 해당 회사에서 과금돼요.</p>
+    <div class="seg3" id="aiProv"><button type="button" data-p="claude">Claude</button><button type="button" data-p="gemini">Gemini</button><button type="button" data-p="openai">GPT</button></div>
+    <label>API 키<input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="hint" id="aiKeyHelp"></p>
+    <label>모델<div class="krow"><input id="aiModel" spellcheck="false"><button type="button" class="ghost" id="aiList">목록 불러오기</button></div></label>
+    <select id="aiPick" hidden aria-label="모델 목록"></select>
+    <p class="hint" id="aiMsg" role="status"></p>
+    <div class="btns"><button type="button" class="ghost" id="aiTest">연결 테스트</button><span class="sp"></span><button type="button" class="ghost" data-close>닫기</button><button class="pri">저장</button></div>
+  </form>
+</div></div>
+
+<div class="ovl" id="askDlg" hidden><div class="dlg">
+  <p id="askMsg" style="margin:0;font-size:17px"></p>
+  <div class="btns"><span class="sp"></span><button class="ghost" id="askNo">취소</button><button class="pri" id="askOk">확인</button></div>
+</div></div>
+
+<div id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>fmt(new Date());
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return fmt(d)};
+const fmtDate=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- storage ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let users=LS.get('odap.users',{});
+let me=null, probs=[];
+const U=()=>users[me];
+const saveUsers=()=>LS.set('odap.users',users);
+
+let dbp=null, mem=null;
+function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('odap',1);r.onupgradeneeded=()=>{r.result.createObjectStore('problems',{keyPath:'id'}).createIndex('user','user')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function tx(mode,fn){
+  if(!mem){try{await db()}catch{mem=new Map();toast('이 브라우저에선 문제를 영구 저장할 수 없어요')}}
+  if(mem) return fn(null);
+  const d=await db();
+  return new Promise((res,rej)=>{const t=d.transaction('problems',mode);let out;const r=fn(t.objectStore('problems'));if(r)r.onsuccess=()=>out=r.result;t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)});
+}
+const P={
+  all:()=>tx('readonly',s=>s?s.index('user').getAll(me):null).then(r=>mem?[...mem.values()].filter(p=>p.user===me):r||[]),
+  put:p=>tx('readwrite',s=>s?s.put(p):mem.set(p.id,p)&&null),
+  del:id=>tx('readwrite',s=>s?s.delete(id):mem.delete(id)&&null)
+};
+const urls=new Map();
+const url=p=>{if(!urls.has(p.id))urls.set(p.id,URL.createObjectURL(p.blob));return urls.get(p.id)};
+
+async function hash(pw,salt){
+  const s=salt+':'+pw;
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return 'f'+(h>>>0).toString(16)}
+}
+
+/* ---------- ui helpers ---------- */
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;t.style.animation='none';t.offsetHeight;t.style.animation='';clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
+const openD=id=>{$(id).hidden=false}, closeD=id=>{$(id).hidden=true};
+$$('.ovl').forEach(o=>{o.addEventListener('click',e=>{if(o.dataset.lock)return;if(e.target===o||e.target.closest('[data-close]'))o.hidden=true})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=$$('.ovl').filter(o=>!o.hidden).pop();if(o&&!o.dataset.lock)o.hidden=true}});
+function ask(msg,ok='확인'){return new Promise(r=>{$('#askMsg').textContent=msg;$('#askOk').textContent=ok;openD('#askDlg');
+  $('#askOk').onclick=()=>{closeD('#askDlg');r(true)};$('#askNo').onclick=()=>{closeD('#askDlg');r(false)}})}
+
+/* ---------- character ---------- */
+const SHOP=[
+  {id:'c-yel',cat:'color',name:'노랑',price:0,v:'#ffd23f'},
+  {id:'c-mint',cat:'color',name:'민트',price:60,v:'#7ee0c3'},
+  {id:'c-pink',cat:'color',name:'분홍',price:60,v:'#ff9fb8'},
+  {id:'c-sky',cat:'color',name:'하늘',price:80,v:'#8fd0ff'},
+  {id:'c-lilac',cat:'color',name:'라일락',price:100,v:'#c6a8ff'},
+  {id:'h-none',cat:'hat',name:'없음',price:0},
+  {id:'h-ribbon',cat:'hat',name:'리본',price:80},
+  {id:'h-beanie',cat:'hat',name:'비니',price:100},
+  {id:'h-grad',cat:'hat',name:'학사모',price:180},
+  {id:'h-crown',cat:'hat',name:'왕관',price:300},
+  {id:'f-none',cat:'face',name:'없음',price:0},
+  {id:'f-glass',cat:'face',name:'동그란 안경',price:80},
+  {id:'f-sun',cat:'face',name:'선글라스',price:120},
+  {id:'i-none',cat:'item',name:'없음',price:0},
+  {id:'i-pencil',cat:'item',name:'연필',price:50},
+  {id:'i-book',cat:'item',name:'문제집',price:70},
+  {id:'i-trophy',cat:'item',name:'트로피',price:250},
+  {id:'b-paper',cat:'bg',name:'공책',price:0},
+  {id:'b-grid',cat:'bg',name:'모눈',price:60},
+  {id:'b-sunset',cat:'bg',name:'노을',price:120},
+  {id:'b-night',cat:'bg',name:'밤하늘',price:160}
+];
+const CATS=[['color','몸 색'],['hat','모자'],['face','얼굴'],['item','소품'],['bg','배경']];
+const DEF={color:'c-yel',hat:'h-none',face:'f-none',item:'i-none',bg:'b-paper'};
+const SI=id=>SHOP.find(s=>s.id===id);
+let gid=0;
+function charSVG(eq){
+  const k='g'+(++gid), col=(SI(eq.color)||SHOP[0]).v, S='stroke="#1b1d22" stroke-width="3" stroke-linejoin="round"';
+  const bg={
+    'b-paper':`<rect width="200" height="200" fill="#fff6cf"/>${[40,60,80,100,120,140,160,180].map(y=>`<path d="M0 ${y}H200" stroke="#f0d98c" stroke-width="1.5"/>`).join('')}<path d="M30 0V200" stroke="#f4a0a8" stroke-width="2"/>`,
+    'b-grid':`<rect width="200" height="200" fill="#eef4ff"/>${[20,40,60,80,100,120,140,160,180].map(v=>`<path d="M${v} 0V200M0 ${v}H200" stroke="#cbdcfb" stroke-width="1.2"/>`).join('')}`,
+    'b-sunset':`<defs><linearGradient id="${k}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a8a"/><stop offset="1" stop-color="#ffc46b"/></linearGradient></defs><rect width="200" height="200" fill="url(#${k}s)"/><circle cx="100" cy="190" r="70" fill="#ffe08a" opacity=".55"/>`,
+    'b-night':`<rect width="200" height="200" fill="#1f2556"/>${[[24,30],[60,18],[160,26],[178,70],[20,90],[150,110],[40,150]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join('')}<circle cx="158" cy="40" r="16" fill="#fff3b0"/><circle cx="165" cy="35" r="14" fill="#1f2556"/>`
+  }[eq.bg]||'';
+  const hat={
+    'h-ribbon':`<g transform="translate(136 82) rotate(20)"><path d="M0 0L-20-13V13Z" fill="#ff5c8a" ${S}/><path d="M0 0L20-13V13Z" fill="#ff5c8a" ${S}/><circle r="6" fill="#ff5c8a" ${S}/></g>`,
+    'h-beanie':`<path d="M58 92C58 48 142 48 142 92Z" fill="#e63946" ${S}/><rect x="54" y="84" width="92" height="15" rx="7.5" fill="#f4f1ea" ${S}/><circle cx="100" cy="46" r="9" fill="#f4f1ea" ${S}/>`,
+    'h-grad':`<path d="M70 72Q100 82 130 72V86Q100 96 70 86Z" fill="#2a2d35" ${S}/><path d="M100 44L152 61L100 78L48 61Z" fill="#2a2d35" ${S}/><path d="M100 61L142 66V88" stroke="#ffd23f" stroke-width="3" fill="none"/><circle cx="142" cy="91" r="5" fill="#ffd23f"/>`,
+    'h-crown':`<path d="M68 84L63 50L83 66L100 42L117 66L137 50L132 84Z" fill="#ffc93c" ${S}/><circle cx="100" cy="72" r="5" fill="#e63946"/><circle cx="80" cy="76" r="3.5" fill="#2851a3"/><circle cx="120" cy="76" r="3.5" fill="#2851a3"/>`
+  }[eq.hat]||'';
+  const face={
+    'f-glass':`<g fill="#ffffff" fill-opacity=".3" ${S}><circle cx="82" cy="120" r="13"/><circle cx="118" cy="120" r="13"/></g><path d="M95 119H105" ${S}/>`,
+    'f-sun':`<rect x="66" y="110" width="31" height="19" rx="7" fill="#1b1d22"/><rect x="103" y="110" width="31" height="19" rx="7" fill="#1b1d22"/><path d="M96 117H104" ${S}/><path d="M72 115l8 0" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>`
+  }[eq.face]||'';
+  const item={
+    'i-pencil':`<g transform="translate(164 140) rotate(-25)"><rect x="-6" y="-44" width="12" height="46" fill="#ffd23f" ${S}/><rect x="-6" y="-52" width="12" height="9" fill="#ff8fa3" ${S}/><path d="M-6 2H6L0 16Z" fill="#f1c27d" ${S}/><path d="M-2 11H2L0 16Z" fill="#1b1d22"/></g>`,
+    'i-book':`<g transform="translate(34 146) rotate(-12)"><rect x="-18" y="-24" width="36" height="46" rx="3" fill="#2851a3" ${S}/><rect x="-11" y="-14" width="22" height="7" fill="#fff"/><path d="M-11 0H11" stroke="#fff" stroke-width="2"/></g>`,
+    'i-trophy':`<g transform="translate(166 138)"><path d="M-15-24H15V-10C15 6-15 6-15-10Z" fill="#ffc93c" ${S}/><path d="M-15-18H-22V-10Q-22-4-14-4M15-18H22V-10Q22-4 14-4" fill="none" ${S}/><rect x="-4" y="0" width="8" height="10" fill="#ffc93c" ${S}/><rect x="-12" y="10" width="24" height="8" rx="2" fill="#8a5a2b" ${S}/></g>`
+  }[eq.item]||'';
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="내 캐릭터">${bg}
+  <ellipse cx="100" cy="186" rx="56" ry="7" fill="#000" opacity=".12"/>
+  <ellipse cx="78" cy="180" rx="15" ry="8" fill="${col}" ${S}/><ellipse cx="122" cy="180" rx="15" ry="8" fill="${col}" ${S}/>
+  <path d="M100 68C142 68 162 100 162 135C162 166 136 180 100 180C64 180 38 166 38 135C38 100 58 68 100 68Z" fill="${col}" ${S}/>
+  <path d="M60 104Q70 84 92 78" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".45"/>
+  <circle cx="82" cy="120" r="6" fill="#1b1d22"/><circle cx="118" cy="120" r="6" fill="#1b1d22"/>
+  <circle cx="84" cy="118" r="2" fill="#fff"/><circle cx="120" cy="118" r="2" fill="#fff"/>
+  <ellipse cx="70" cy="136" rx="8" ry="5" fill="#ff7f96" opacity=".55"/><ellipse cx="130" cy="136" rx="8" ry="5" fill="#ff7f96" opacity=".55"/>
+  <path d="M92 136Q100 144 108 136" stroke="#1b1d22" stroke-width="3" fill="none" stroke-linecap="round"/>
+  ${face}${hat}${item}
+  <circle cx="44" cy="150" r="9" fill="${col}" ${S}/><circle cx="156" cy="150" r="9" fill="${col}" ${S}/></svg>`;
+}
+$('#heroChar').innerHTML=charSVG({...DEF,hat:'h-grad',item:'i-pencil'}).replace(/<rect width="200" height="200" fill="#fff6cf"\/>.*?<path d="M30 0V200"[^>]*\/>/,'');
+
+/* ---------- auth ---------- */
+let mode='login';
+function setMode(m){mode=m;$('#mLogin').setAttribute('aria-pressed',m==='login');$('#mSign').setAttribute('aria-pressed',m==='signup');
+  $('#nickRow').hidden=m!=='signup';$('#aGo').textContent=m==='signup'?'가입하고 시작하기':'로그인';
+  $('#aPw').autocomplete=m==='signup'?'new-password':'current-password';$('#aErr').textContent=''}
+$('#mLogin').onclick=()=>setMode('login');$('#mSign').onclick=()=>setMode('signup');
+$('#authForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err=m=>{$('#aErr').textContent=m};
+  const id=$('#aId').value.trim().toLowerCase(), pw=$('#aPw').value, nick=$('#aNick').value.trim();
+  if(!/^[a-z0-9_]{3,20}$/.test(id))return err('아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.');
+  if(pw.length<4)return err('비밀번호는 4자 이상이어야 해요.');
+  users=LS.get('odap.users',{});
+  if(mode==='signup'){
+    if(users[id])return err('이미 사용 중인 아이디예요.');
+    const salt=uid();
+    users[id]={nick:nick||id,salt,hash:await hash(pw,salt),points:50,owned:Object.values(DEF),eq:{...DEF},review:null,streak:{last:'',n:0},created:Date.now()};
+    saveUsers();toast('가입 선물 50P를 받았어요');
+  }else{
+    const u=users[id];
+    if(!u||u.hash!==await hash(pw,u.salt))return err('아이디 또는 비밀번호가 맞지 않아요.');
+  }
+  $('#aPw').value='';login(id);
+});
+async function login(id){
+  me=id;LS.set('odap.session',id);
+  $('#auth').hidden=true;$('#main').hidden=false;
+  probs=await P.all();
+  const u=U();
+  if(!u.subjects){
+    u.subjects=[...new Set(probs.map(p=>p.subject).filter(Boolean))];
+    const none=probs.filter(p=>!p.subject);
+    if(none.length){u.subjects.push('미분류');for(const p of none){p.subject='미분류';await P.put(p)}}
+    saveUsers();
+  }
+  header();curSub='';
+  if(!u.subjects.length){go('notes');await addSubject(true)}
+  go('notes');
+}
+$('#logout').onclick=()=>{me=null;LS.set('odap.session',null);probs=[];tray.forEach(t=>URL.revokeObjectURL(t.url));tray=[];renderTray();
+  urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();$('#grid').innerHTML='';$('#subTabs').innerHTML='';$('#rev').innerHTML='';$('#main').hidden=true;$('#auth').hidden=false;setMode('login')};
+
+function header(){const u=U();$('#nick').textContent=u.nick;$('#pts').textContent=u.points;$('#miniChar').innerHTML=charSVG(u.eq)}
+
+/* ---------- views ---------- */
+let view='notes';
+function go(v){view=v;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  ({notes:renderNotes,scan:renderTray,review:renderReview,char:renderChar})[v]();scrollTo(0,0)}
+$$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='review')revMode='home';go(b.dataset.v)});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
+
+/* ---------- notes ---------- */
+const subjects=()=>U().subjects;
+const subOpts=(sel,extra)=>[...subjects(),...(extra&&!subjects().includes(extra)?[extra]:[])].map(s=>`<option value="${esc(s)}" ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
+let curSub='';
+let subCb=null;
+let subOld=null;
+function subDialog(first,old){return new Promise(r=>{
+  subCb=r;subOld=old||null;
+  $('#subTitle').textContent=old?'과목 이름 바꾸기':first?'첫 과목을 만들어 주세요':'과목 추가';
+  $('#subHint').hidden=!first;$('#subCancel').hidden=!!first;$('#subOk').textContent=old?'바꾸기':'추가';
+  $('#subName').value=old||'';$('#subErr').textContent='';openD('#subDlg');setTimeout(()=>$('#subName').select(),30)})}
+const addSubject=first=>subDialog(first);
+$('#subForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('#subName').value.trim().replace(/\s+/g,' ');
+  if(!n)return $('#subErr').textContent='과목 이름을 입력해 주세요.';
+  if(n!==subOld&&subjects().includes(n))return $('#subErr').textContent='이미 있는 과목이에요.';
+  const old=subOld;
+  if(old){
+    if(n!==old){
+      const l=subjects();l[l.indexOf(old)]=n;
+      for(const p of probs.filter(p=>p.subject===old)){p.subject=n;await P.put(p)}
+      if(curSub===old)curSub=n;if(upSub===old)upSub=n;
+      saveUsers();toast(`'${old}' → '${n}'(으)로 바꿨어요`);
+    }
+  }else{subjects().push(n);saveUsers();toast(`'${n}' 과목을 만들었어요`)}
+  closeD('#subDlg');const r=subCb;subCb=null;r&&r(n)});
+$('#subTools').addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b||!curSub)return;const s=curSub;
+  if(b.dataset.st==='ren'){if(await subDialog(false,s))renderNotes();return}
+  const del=probs.filter(p=>p.subject===s);
+  if(!await ask(del.length?`'${s}' 과목과 이 과목의 문제 ${del.length}개를 모두 삭제할까요? 되돌릴 수 없어요.`:`'${s}' 과목을 삭제할까요?`,'삭제'))return;
+  for(const p of del){await P.del(p.id);if(urls.has(p.id)){URL.revokeObjectURL(urls.get(p.id));urls.delete(p.id)}}
+  probs=probs.filter(p=>p.subject!==s);U().subjects=subjects().filter(x=>x!==s);curSub='';saveUsers();
+  toast(`'${s}' 과목을 삭제했어요`);renderNotes();
+  if(!subjects().length){await addSubject(true);renderNotes()}});
+$('#subCancel').onclick=()=>{closeD('#subDlg');const r=subCb;subCb=null;r&&r(null)};
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-add-sub]'))return;const n=await addSubject(false);if(!n)return;
+  if(view==='notes'){curSub=n;renderNotes()}else if(view==='scan'){upSub=n;renderTray()}});
+$('#subTabs').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){curSub=b.dataset.s;renderNotes()}});
+function renderNotes(){
+  const subs=subjects(), st=$('#fSt').value, q=$('#q').value.trim().toLowerCase();
+  if(curSub&&!subs.includes(curSub))curSub='';
+  const cnt=s=>probs.filter(p=>p.subject===s).length;
+  $('#subTabs').innerHTML=`<button data-s="" aria-pressed="${!curSub}">전체<small>${probs.length}</small></button>`
+    +subs.map(s=>`<button data-s="${esc(s)}" aria-pressed="${s===curSub}">${esc(s)}<small>${cnt(s)}</small></button>`).join('')
+    +'<button class="add" data-add-sub>+ 과목 추가</button>';
+  $('#subTools').hidden=!curSub;
+  const f=curSub, base=probs.filter(p=>!f||p.subject===f);
+  const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
+  const r=U().review, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / 3';
+  $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
+    .map(([n,l,h])=>`<div class="${h?'hot':''}"><b>${n}</b><span>${l}</span></div>`).join('');
+  $('#grid').innerHTML=list.map(p=>{const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
+    <span class="thumb"><img src="${url(p)}" alt="" loading="lazy"></span>
+    <span class="meta"><span class="row"><b class="chip">${esc(p.subject||'미분류')}</b>${p.mastered?'<span class="ok">완료</span>':''}</span>
+    ${p.tags?`<span class="tags">${esc(p.tags)}</span>`:''}<span class="memo">${esc(p.memo||'메모 없음')}</span>
+    <small>${fmtDate(p.created)} 저장 · 복습 ${p.reviews.length}회 · 정답 ${ok}회${p.vars?.length?` · 변형 오답 ${p.vars.length}`:''}${p.key?'':' · <b class="nk">정답 미등록</b>'}</small></span></button>`}).join('')
+    ||(base.length?'<p class="hint">조건에 맞는 문제가 없어요.</p>':'');
+  $('#empty').hidden=base.length>0;
+  $('#empty h2').textContent=f?`'${f}' 오답노트가 비어 있어요`:'아직 저장된 문제가 없어요';
+}
+['#q','#fSt'].forEach(s=>$(s).addEventListener('input',renderNotes));
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openDetail(c.dataset.id)});
+
+let detId=null;
+function openDetail(id){
+  const p=probs.find(x=>x.id===id);if(!p)return;detId=id;
+  $('#detImg').src=url(p);const f=$('#detForm');f.elements.subject.innerHTML=subOpts(p.subject,p.subject);
+  ['subject','tags','memo','answer','key'].forEach(k=>f.elements[k].value=p[k]||'');f.elements.ktype.value=p.keyType||'short';
+  f.dataset.ksrc=p.keySrc||'';keyNote(f,p.keySrc==='ai'?'AI 예상 답안이에요. 맞는지 확인해 주세요.':'');
+  const ok=p.reviews.filter(x=>x.ok).length;
+  $('#detHist').textContent=`${fmtDate(p.created)} 저장${p.source?' · '+p.source:''} · 복습 ${p.reviews.length}회 (정답 ${ok}, 오답 ${p.reviews.length-ok})`+(p.reviews.length?' · 최근 '+p.reviews.slice(-5).map(x=>x.ok?'O':'X').join(' '):'');
+  $('#detDone').textContent=p.mastered?'복습 중으로 되돌리기':'완료로 표시';
+  updPrev(f.elements.answer);$('#detAi').innerHTML=aiHTML(p);typeset($('#detAi'));$('#detVars').innerHTML=varsHTML(p);typeset($('#detVars'));
+  openD('#detDlg');
+}
+$('#detForm').addEventListener('submit',async e=>{e.preventDefault();const p=probs.find(x=>x.id===detId);const f=e.target;
+  ['subject','tags','memo','answer','key'].forEach(k=>p[k]=f.elements[k].value.trim());p.keyType=f.elements.ktype.value;p.keySrc=p.key?(f.dataset.ksrc||'user'):'';await P.put(p);closeD('#detDlg');renderNotes();toast('저장했어요')});
+$('#detDone').onclick=async()=>{const p=probs.find(x=>x.id===detId);p.mastered=!p.mastered;await P.put(p);closeD('#detDlg');renderNotes();toast(p.mastered?'완료로 옮겼어요':'다시 복습 목록에 넣었어요')};
+$('#detDel').onclick=async()=>{if(!await ask('이 문제를 오답노트에서 삭제할까요? 되돌릴 수 없어요.','삭제'))return;
+  await P.del(detId);probs=probs.filter(x=>x.id!==detId);if(urls.has(detId)){URL.revokeObjectURL(urls.get(detId));urls.delete(detId)}
+  closeD('#detDlg');renderNotes();toast('삭제했어요')};
+
+/* ---------- scan ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfp=null;
+function loadPdf(){return pdfp||(pdfp=new Promise((res,rej)=>{
+  if(window.pdfjsLib)return res(window.pdfjsLib);
+  const s=document.createElement('script');s.src=PDFJS+'pdf.min.js';
+  s.onload=()=>{const l=window.pdfjsLib;l.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';res(l)};
+  s.onerror=()=>{pdfp=null;rej(new Error('PDF 엔진을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'))};
+  document.head.appendChild(s)}))}
+let tray=[];
+const prog=(t,f)=>{$('#prog').hidden=!t;$('#progTxt').textContent=t||'';$('#progBar').style.width=(f||0)*100+'%'};
+const toBlob=(c,q=.88)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+
+function enhance(c){
+  const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data,h=new Uint32Array(256),n=a.length/4;
+  for(let i=0;i<a.length;i+=4){const g=(a[i]*.299+a[i+1]*.587+a[i+2]*.114)|0;a[i]=g;h[g]++}
+  const pct=p=>{let s=0;for(let v=0;v<256;v++){s+=h[v];if(s>=n*p)return v}return 255};
+  const paper=pct(.6)*.92, lo=Math.max(0,Math.min(pct(.01),paper-80)), span=Math.max(1,paper-lo), lut=new Uint8ClampedArray(256);
+  for(let v=0;v<256;v++){const t=Math.min(1,Math.max(0,(v-lo)/span));lut[v]=255*t**1.6}
+  for(let i=0;i<a.length;i+=4){const g=lut[a[i]];a[i]=a[i+1]=a[i+2]=g}
+  x.putImageData(d,0,0);
+}
+async function addPage(c,name,page){
+  if($('#enh').checked)enhance(c);
+  const blob=await toBlob(c);
+  tray.push({key:uid(),name,page,blob,url:URL.createObjectURL(blob),saved:0});
+}
+async function handleFiles(files){
+  files=[...files];if(!files.length)return;
+  try{
+    for(const [fi,f] of files.entries()){
+      const tag=files.length>1?` (${fi+1}/${files.length})`:'';
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+        prog('PDF 엔진 준비 중…'+tag,0);
+        const lib=await loadPdf();
+        const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
+        for(let i=1;i<=doc.numPages;i++){
+          prog(`${f.name} · ${i}/${doc.numPages}쪽 스캔 중`+tag,(i-1)/doc.numPages);
+          const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1600/v1.width)});
+          const c=document.createElement('canvas');c.width=vp.width|0;c.height=vp.height|0;
+          const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+          await pg.render({canvasContext:x,viewport:vp}).promise;
+          await addPage(c,f.name,i);renderTray();
+        }
+      }else if(f.type.startsWith('image/')){
+        prog(`${f.name} 스캔 중`+tag,.5);
+        const u=URL.createObjectURL(f),img=await loadImg(u),sc=Math.min(1,1600/img.naturalWidth);
+        const c=document.createElement('canvas');c.width=img.naturalWidth*sc|0;c.height=img.naturalHeight*sc|0;
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+        await addPage(c,f.name,1);renderTray();
+      }else toast(f.name+'은(는) 지원하지 않는 형식이에요');
+    }
+    prog('');toast('스캔 완료! 저장할 문제를 골라 주세요');
+  }catch(e){prog('');console.error(e);toast(e.message&&e.message.startsWith('PDF')?e.message:'파일을 읽지 못했어요')}
+}
+$('#pick').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{handleFiles(e.target.files);e.target.value=''};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+
+let upSub='';
+$('#upSub').addEventListener('change',e=>{upSub=e.target.value});
+function renderTray(){
+  if(me){if(!subjects().includes(upSub))upSub=curSub||subjects()[0]||'';$('#upSub').innerHTML=subOpts(upSub)}
+  $('#trayWrap').hidden=!tray.length;$('#trayN').textContent=tray.length+'장';
+  $('#tray').innerHTML=tray.map(t=>`<div class="page" data-k="${t.key}"><img src="${t.url}" alt="${esc(t.name)} ${t.page}쪽" data-a="crop">
+    <div class="pi"><small>${esc(t.name)} · ${t.page}쪽 ${t.saved?`<span class="saved">· ${t.saved}문제 저장됨</span>`:''}</small>
+    <div class="b"><button class="pri" data-a="crop">잘라서 저장</button><button class="ghost" data-a="rm" aria-label="빼기">빼기</button></div></div></div>`).join('');
+}
+$('#tray').addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.closest('.page').dataset.k,t=tray.find(x=>x.key===k);
+  if(a.dataset.a==='rm'){URL.revokeObjectURL(t.url);tray=tray.filter(x=>x!==t);renderTray()}else openSave(t)});
+$('#clearTray').onclick=async()=>{if(!await ask('스캔된 페이지를 모두 비울까요? 이미 저장한 문제는 오답노트에 남아요.','비우기'))return;tray.forEach(t=>URL.revokeObjectURL(t.url));tray=[];renderTray()};
+$('#saveAll').onclick=async()=>{const left=tray.filter(t=>!t.saved);if(!left.length)return toast('남은 페이지가 없어요');
+  const sub=upSub;if(!sub)return toast('저장할 과목을 먼저 골라 주세요');
+  const auto=$('#autoKey').checked&&hasAI();
+  for(const t of left){const p=await addProblem(t,t.blob,{subject:sub,tags:'',memo:'',answer:''});if(auto)queueKey(p)}
+  renderTray();toast(`${left.length}문제를 '${sub}'에 저장했어요`)};
+
+async function addProblem(t,blob,f){
+  const p={id:uid(),user:me,blob,subject:f.subject,tags:f.tags,memo:f.memo,answer:f.answer,key:f.key||'',keyType:f.keyType||'short',keySrc:f.keySrc||'',source:`${t.name} ${t.page}쪽`,created:Date.now(),reviews:[],mastered:false};
+  await P.put(p);probs.push(p);t.saved++;return p;
+}
+
+/* crop + save dialog */
+let cur=null, sel=null;
+function openSave(t){
+  cur=t;sel=null;$('#sel').hidden=true;$('#cropImg').src=t.url;
+  const f=$('#saveForm');f.reset();f.elements.subject.innerHTML=subOpts(upSub);updPrev(f.elements.answer);f.dataset.ksrc='';keyNote(f,'');
+  openD('#saveDlg');
+}
+const box=$('#cropBox');
+let drag=null;
+function pt(e){const r=$('#cropImg').getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}}
+function drawSel(){const s=$('#sel');if(!sel){s.hidden=true;return}s.hidden=false;
+  Object.assign(s.style,{left:sel.x*100+'%',top:sel.y*100+'%',width:sel.w*100+'%',height:sel.h*100+'%'})}
+box.addEventListener('pointerdown',e=>{e.preventDefault();box.setPointerCapture(e.pointerId);drag=pt(e);sel={x:drag.x,y:drag.y,w:0,h:0};drawSel()});
+box.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);sel={x:Math.min(p.x,drag.x),y:Math.min(p.y,drag.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};drawSel()});
+box.addEventListener('pointerup',()=>{drag=null;if(sel&&(sel.w<.02||sel.h<.02)){sel=null;drawSel()}});
+async function cropBlob(){
+  if(!sel)return cur.blob;
+  const img=await loadImg(cur.url),c=document.createElement('canvas'),W=img.naturalWidth,H=img.naturalHeight;
+  c.width=Math.max(1,sel.w*W|0);c.height=Math.max(1,sel.h*H|0);
+  c.getContext('2d').drawImage(img,sel.x*W,sel.y*H,c.width,c.height,0,0,c.width,c.height);return toBlob(c,.92)}
+async function doSave(more){
+  const f=$('#saveForm'),v=k=>f.elements[k].value.trim();
+  const blob=await cropBlob(),key=v('key');
+  upSub=v('subject');
+  const np=await addProblem(cur,blob,{subject:v('subject'),tags:v('tags'),memo:v('memo'),answer:v('answer'),key,keyType:f.elements.ktype.value,keySrc:key?(f.dataset.ksrc||'user'):''});
+  if(!key&&$('#autoKey').checked&&hasAI())queueKey(np);
+  renderTray();toast(`'${upSub}' 오답노트에 저장했어요`);
+  if(more){sel=null;drawSel();['tags','memo','answer','key'].forEach(k=>f.elements[k].value='');updPrev(f.elements.answer);f.dataset.ksrc='';keyNote(f,'')}else closeD('#saveDlg');
+}
+$('#saveForm').addEventListener('submit',e=>{e.preventDefault();doSave(false)});
+$('#saveMore').onclick=()=>doSave(true);
+
+/* ---------- review ---------- */
+const PT={ok:20,no:5,bonus:30,vok:1,vno:0};
+let revMode='home';
+function award(n,msg){U().points+=n;saveUsers();header();toast(`+${n}P ${msg}`)}
+function todaySet(){const r=U().review;return r&&r.date===today()?r:null}
+const backBtn='<button class="ghost back" data-rev="home">← 복습 홈</button>';
+function renderReview(){({home:revHome,daily:renderDaily,vpick:renderVPick,vsolve:renderVSolve})[revMode]()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
+
+function revHome(){
+  const u=U(),r=todaySet(),n=Math.min(3,probs.length),v=u.variant;
+  const ids=r?r.ids.filter(id=>probs.some(p=>p.id===id)):[],done=r?ids.filter(id=>id in r.res).length:0;
+  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?`오답노트에서 무작위로 고른 ${n}문제가 기다리고 있어요.`:done<ids.length?`${ids.length}문제 중 ${done}문제를 풀었어요.`:`오늘 ${ids.length}문제를 모두 풀었어요. 내일 새 문제가 준비돼요.`;
+  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<button class="big" data-rev="daily">${!r?'시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button>`;
+  const vIn=!!(v&&v.items.some((_,i)=>!(i in v.res))&&probs.some(p=>p.id===v.src));
+  const a=aiCfg(),hasKey=!!a.keys[a.provider];
+  $('#rev').innerHTML=`<div class="head"><h1>복습하기</h1><p class="hint" style="margin-left:auto">연속 ${u.streak.n}일째 복습 중</p></div>
+  <div class="modes">
+    <section class="mode daily"><h2>오늘의 복습</h2><p>${dState}</p>
+      <ol><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li><li>하루 문제를 다 풀면<b>+${PT.bonus}P</b></li></ol>${dBtn}</section>
+    <section class="mode var"><h2>유사 변형 문제</h2><p>AI가 내 오답과 같은 유형의 새 문제를 만들어 줘요. 횟수 제한 없이 풀 수 있어요.</p>
+      <ol><li>맞히면<b>+${PT.vok}P</b></li><li>틀리면<b>0P</b></li></ol>
+      ${probs.length?`<div class="btns">${vIn?'<button class="big" data-rev="vsolve">이어서 풀기</button>':''}<button class="big ${vIn?'line':''}" data-rev="vpick">${vIn?'새로 만들기':'문제 고르기'}</button></div>`:''}
+      ${hasKey?'':'<p class="hint">상단 AI 설정에서 API 키를 먼저 입력해 주세요.</p>'}</section>
+  </div>`;
+}
+
+/* daily */
+function startReview(){
+  const open=shuffle(probs.filter(p=>!p.mastered)),done=shuffle(probs.filter(p=>p.mastered));
+  U().review={date:today(),ids:[...open,...done].slice(0,3).map(p=>p.id),res:{},bonus:false};saveUsers();
+}
+function renderDaily(){
+  let r=todaySet();const el=$('#rev');
+  if(!r){if(!probs.length){revMode='home';return revHome()}startReview();r=todaySet()}
+  const ids=r.ids.filter(id=>probs.some(p=>p.id===id)), curId=ids.find(id=>!(id in r.res));
+  const steps=`<div class="steps">${ids.map(id=>`<span class="${id in r.res?(r.res[id]?'o':'x'):id===curId?'c':''}"></span>`).join('')}</div>`;
+  if(curId){
+    const p=probs.find(x=>x.id===curId), i=ids.indexOf(curId);
+    el.innerHTML=`${backBtn}${steps}<div class="revq"><div class="imgwrap"><img src="${url(p)}" alt="복습 문제"></div>
+      <div class="revside"><p class="hint">${i+1} / ${ids.length}번째 문제</p><h2>${esc(p.subject||'미분류')}</h2>
+      ${p.tags?`<p class="hint" style="color:var(--blue)">${esc(p.tags)}</p>`:''}
+      <p class="hint">종이에 다시 풀어 본 뒤 답을 입력하면 자동으로 채점돼요.</p>
+      <div id="gradeArea" class="${p.key?'':'nokey'}">${p.key?gradeInputHTML(p.keyType==='choice',choiceN(p.key)):noKeyHTML()}</div>
+      <div id="after" hidden><p class="vres" id="resMsg"></p><p class="hint" id="resWhy"></p>${keyBox(p)}
+        <button class="pri" data-next>${i===ids.length-1?'결과 보기':'다음 문제'}</button>
+        ${aiHTML(p)}</div></div></div>`;
+    G={p,key:p.key,subject:p.subject,record:ok=>judge(p,ok,false)};
+    typeset(el);
+  }else{
+    const ok=ids.filter(id=>r.res[id]).length, earned=ok*PT.ok+(ids.length-ok)*PT.no+(r.bonus?PT.bonus:0);
+    el.innerHTML=`${backBtn}${steps}<div class="sum"><div class="revintro"><div><h1>오늘 복습 끝!</h1>
+      <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 오늘 ${earned}P를 모았고, 연속 ${U().streak.n}일째예요. 내일 새로운 문제가 준비돼요.</p>
+      <div class="btns"><button class="big" data-rev="vpick">유사 변형 문제 풀기</button><button class="big dk" data-go="char">캐릭터 꾸미기</button></div></div><div>${charSVG(U().eq)}</div></div>
+      <div class="res">${ids.map(id=>{const p=probs.find(x=>x.id===id);return `<div><img src="${url(p)}" alt=""><span class="${r.res[id]?'o':'x'}">${r.res[id]?'O':'X'}</span></div>`}).join('')}</div></div>`;
+  }
+}
+async function judge(p,ok,rerender=true){
+  const u=U(),r=todaySet();if(!r||p.id in r.res)return;
+  p.reviews.push({d:today(),ok});await P.put(p);
+  r.res[p.id]=ok;saveUsers();award(ok?PT.ok:PT.no,ok?'정답!':'다음엔 맞힐 거예요');
+  const ids=r.ids.filter(id=>probs.some(x=>x.id===id));
+  if(ids.every(id=>id in r.res)&&!r.bonus){
+    r.bonus=true;const s=u.streak;
+    if(s.last!==today()){s.n=s.last===yesterday()?s.n+1:1;s.last=today()}
+    saveUsers();setTimeout(()=>award(PT.bonus,'오늘 복습 완료 보너스'),900);
+  }
+  if(rerender){renderReview();scrollTo(0,0)}
+}
+
+/* variants: pick */
+let vSel=null,vSub='',vBusy=false;const vOpt={n:3,d:'원본과 비슷하게'};
+function renderVPick(){
+  const subs=subjects();if(vSub&&!subs.includes(vSub))vSub='';
+  if(vSel&&!probs.some(p=>p.id===vSel))vSel=null;
+  const list=probs.filter(p=>!vSub||p.subject===vSub).sort((a,b)=>b.created-a.created);
+  $('#rev').innerHTML=`${backBtn}<div class="head"><h1>어떤 문제를 변형할까요?</h1></div>
+    <div class="subtabs">${['',...subs].map(s=>`<button data-vs="${esc(s)}" aria-pressed="${s===vSub}">${s?esc(s):'전체'}</button>`).join('')}</div>
+    <div class="vbar">
+      <label>문제 수<select id="vN">${[1,2,3,4,5].map(n=>`<option ${n===vOpt.n?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label>난이도<select id="vD">${['원본과 비슷하게','조금 쉽게','조금 어렵게'].map(d=>`<option ${d===vOpt.d?'selected':''}>${d}</option>`).join('')}</select></label>
+      <button class="ghost" id="vRand">무작위로 고르기</button><span class="sp"></span>
+      <button class="big blue" id="vGo" ${vSel&&!vBusy?'':'disabled'}>${vBusy?'만드는 중…':'변형 문제 만들기'}</button></div>
+    <p class="hint" id="vMsg" role="status">${vBusy?'AI가 변형 문제를 만드는 중이에요… 1~2분 걸릴 수 있어요.':vSel?'':'변형할 문제를 하나 골라 주세요.'}</p>
+    <div class="grid">${list.map(p=>`<button class="card ${p.id===vSel?'picked':''}" data-vp="${esc(p.id)}"><span class="thumb"><img src="${url(p)}" alt="" loading="lazy"></span>
+      <span class="meta"><span class="row"><b class="chip">${esc(p.subject||'미분류')}</b>${p.mastered?'<span class="ok">완료</span>':''}</span>
+      ${p.tags?`<span class="tags">${esc(p.tags)}</span>`:''}<span class="memo">${esc(p.memo||'메모 없음')}</span></span></button>`).join('')||'<p class="hint">이 과목에는 문제가 없어요.</p>'}</div>`;
+}
+function pickV(id){vSel=id;$$('[data-vp]').forEach(c=>c.classList.toggle('picked',c.dataset.vp===id));
+  const g=$('#vGo');if(g&&!vBusy)g.disabled=false;const m=$('#vMsg');if(m&&!vBusy){m.textContent='';m.style.color=''}}
+$('#rev').addEventListener('change',e=>{if(e.target.id==='vN')vOpt.n=+e.target.value;if(e.target.id==='vD')vOpt.d=e.target.value});
+
+const VSCHEMA={type:'object',additionalProperties:false,required:['problems'],properties:{problems:{type:'array',items:{type:'object',additionalProperties:false,
+  required:['question','choices','answer','answerIndex','explanation'],properties:{question:{type:'string'},choices:{type:'array',items:{type:'string'}},answer:{type:'string'},answerIndex:{type:'integer'},explanation:{type:'string'}}}}}};
+const SYS_VAR=`너는 학생의 오답을 바탕으로 연습 문제를 만드는 정확한 출제자야. 한국어로 써.
+수식은 LaTeX로 쓰고, 문장 속 수식은 $...$, 따로 떨어진 수식은 $$...$$로 감싸.
+반드시 지정한 JSON 형식만 출력해. 설명이나 코드 블록 표시는 붙이지 마.`;
+function parseJSON(raw){
+  let s=String(raw).trim();const a=s.indexOf('{'),b=s.lastIndexOf('}');
+  if(a<0||b<a)throw new Error('AI 응답을 해석하지 못했어요. 다시 시도해 주세요.');
+  s=s.slice(a,b+1);
+  const fixed=s.replace(/\\(\\|"|\/|u[0-9a-fA-F]{4}|[a-zA-Z])(?=([a-zA-Z]?))/g,(m,x,nx)=>{
+    if(x.length!==1||!/[a-zA-Z]/.test(x))return m;
+    if('bfnrt'.includes(x)&&!nx)return m;
+    return '\\\\'+x;});
+  try{return JSON.parse(fixed)}catch{try{return JSON.parse(s)}catch{throw new Error('AI 응답을 해석하지 못했어요. 다시 시도해 주세요.')}}
+}
+async function makeVariants(p,n,d){
+  const text=`첨부한 이미지는 학생이 틀린 문제야.
+과목: ${p.subject||'미정'}
+단원·태그: ${p.tags||'없음'}
+학생이 적어 둔 정답·풀이: ${p.answer||'없음'}
+학생이 적은 틀린 이유: ${p.memo||'없음'}
+
+이 문제와 같은 개념·유형을 묻는 변형 문제 ${n}개를 만들어 줘.
+- 난이도: ${d}
+- 숫자, 조건, 상황을 바꿔서 원본과 똑같은 문제는 피해.
+- 원본이 객관식이면 보기 5개짜리 객관식으로, 주관식이면 주관식으로 만들어. 보기에는 번호를 붙이지 마.
+- 학생이 적은 틀린 이유와 같은 실수를 하기 쉬운 문제를 적어도 하나 포함해.
+- 정답은 직접 풀어서 검산하고, 객관식이면 정답 보기가 정확히 하나가 되게 해.
+- 그림 없이 글만으로 풀 수 있도록 필요한 조건을 모두 문장으로 적어.
+
+아래 JSON 형식으로만 답해:
+{"problems":[{"question":"문제 본문","choices":["보기", "..."],"answer":"최종 답만 간결하게 (객관식이면 번호와 내용, 풀이는 explanation에)","answerIndex":0,"explanation":"단계별 풀이"}]}
+주관식이면 choices는 [], answerIndex는 -1로 해. 객관식이면 answerIndex는 0부터 센 정답 보기 번호야.`;
+  const r=await callLLM({system:SYS_VAR,text,image:p.blob,schema:VSCHEMA});
+  const j=parseJSON(r.text);
+  const items=(Array.isArray(j.problems)?j.problems:[]).filter(x=>x&&x.question).slice(0,n).map(x=>{
+    const c=Array.isArray(x.choices)?x.choices.map(String).filter(s=>s.trim()):[];
+    const ai=Number.isInteger(x.answerIndex)&&c.length>1&&x.answerIndex>=0&&x.answerIndex<c.length?x.answerIndex:-1;
+    return {q:String(x.question),c:c.length>1?c:[],a:String(x.answer??''),ai,e:String(x.explanation??'')}});
+  if(!items.length)throw new Error('변형 문제를 만들지 못했어요. 다시 시도해 주세요.');
+  return {src:p.id,items,res:{},prov:r.prov,model:r.model,at:Date.now()};
+}
+async function genVariants(){
+  const p=probs.find(x=>x.id===vSel);if(!p||vBusy)return;
+  vBusy=true;renderVPick();
+  try{U().variant=await makeVariants(p,vOpt.n,vOpt.d);saveUsers();vBusy=false;
+    if(view==='review'&&revMode==='vpick'){revMode='vsolve';renderReview();scrollTo(0,0)}else toast('변형 문제가 준비됐어요. 복습하기에서 풀어 보세요')}
+  catch(err){vBusy=false;if(revMode==='vpick'){renderVPick();const m=$('#vMsg');m.textContent=err.message;m.style.color='var(--red)'}else toast(err.message);if(err.nokey)openAI()}
+}
+
+/* variants: solve */
+function renderVSolve(){
+  const v=U().variant;if(!v){revMode='home';return revHome()}
+  const src=probs.find(p=>p.id===v.src), cur=v.items.findIndex((_,i)=>!(i in v.res));
+  const steps=`<div class="steps">${v.items.map((_,i)=>`<span class="${i in v.res?(v.res[i]?'o':'x'):i===cur?'c':''}"></span>`).join('')}</div>`;
+  const meta=`${esc(src?.subject||'')} · ${esc(PROV[v.prov]||v.prov)} ${esc(v.model)}`;
+  const srcFig=src?`<details class="srcfig"><summary>원본 문제 보기</summary><div class="imgwrap"><img src="${url(src)}" alt="원본 문제"></div></details>`:'';
+  const ansBox=it=>`<div class="ansbox"><b>정답</b><div class="rich">${rich(it.a)}</div><b>풀이</b><div class="rich">${rich(it.e)}</div></div>`;
+  if(cur>=0){
+    const it=v.items[cur],mc=it.c.length>0;
+    $('#rev').innerHTML=`${backBtn}${steps}<div class="revq"><div class="vq"><p class="hint">변형 문제 ${cur+1} / ${v.items.length} · ${meta}</p>
+      <div class="qtext rich">${rich(it.q)}</div>
+      ${mc?`<div class="choices">${it.c.map((c,i)=>`<button class="choice" data-ch="${i}"><b>${i+1}</b><span class="rich">${rich(c)}</span></button>`).join('')}</div>`:''}</div>
+      <div class="revside">${mc?`<p class="hint">보기를 골라 보세요.</p><div id="vAns" hidden>${ansBox(it)}<div id="vJudge" style="margin-top:14px"></div></div>`
+        :`<p class="hint">풀어 본 뒤 답을 입력하면 자동으로 채점돼요.</p><div id="gradeArea">${gradeInputHTML(false)}</div>
+          <div id="after" hidden><p class="vres" id="resMsg"></p><p class="hint" id="resWhy"></p>${ansBox(it)}
+          <button class="pri" data-next>${cur+1<v.items.length?'다음 문제':'결과 보기'}</button></div>`}
+        ${srcFig}</div></div>`;
+    G={key:it.a,subject:src?.subject||'',record:ok=>vRecord(ok)};
+  }else{
+    const ok=v.items.filter((_,i)=>v.res[i]).length;
+    $('#rev').innerHTML=`${backBtn}${steps}<div class="revintro vsum"><div><h1>${v.items.length}문제 중 ${ok}문제 정답</h1>
+      <p>${ok===v.items.length?'이 유형은 이제 자신 있게 풀 수 있겠어요.':'틀린 문제의 풀이를 다시 확인해 보세요.'}</p>
+      <div class="btns"><button class="big" id="vAgain">같은 문제로 새로 만들기</button><button class="big dk" data-rev="vpick">다른 문제 고르기</button></div></div>
+      ${src?`<div class="imgwrap"><img src="${url(src)}" alt="원본 문제"></div>`:''}</div>
+      <div class="vlist">${v.items.map((it,i)=>`<details ${v.res[i]?'':'open'}><summary><span class="mk ${v.res[i]?'o':'x'}">${v.res[i]?'O':'X'}</span>변형 문제 ${i+1}${v.res[i]?'':'<small class="sv">원본 오답노트에 저장됨</small>'}</summary>
+        <div class="rich">${rich(it.q)}</div>${it.c.length?`<ol class="clist">${it.c.map((c,j)=>`<li class="${j===it.ai?'right':''}">${rich(c)}</li>`).join('')}</ol>`:''}${ansBox(it)}</details>`).join('')}</div>`;
+  }
+  typeset($('#rev'));
+}
+const vJudgeHTML=()=>`<p class="hint" style="margin:0 0 8px">맞혔나요?</p><div class="judge"><button class="y" data-vok="1">맞혔어요 +${PT.vok}</button><button class="n" data-vok="0">틀렸어요</button></div>`;
+function vRecord(ok){const v=U().variant,cur=v.items.findIndex((_,i)=>!(i in v.res));if(cur<0)return;
+  v.res[cur]=ok;
+  if(ok)award(PT.vok,'정답!');else if(saveWrongVar(v,v.items[cur]))toast('틀린 문제를 원본 문제의 오답노트에 저장했어요');else toast('풀이를 확인해 보세요');
+  saveUsers()}
+function saveWrongVar(v,it){
+  const p=probs.find(x=>x.id===v.src);if(!p)return false;
+  p.vars=p.vars||[];
+  if(it.cid&&p.vars.some(x=>x.id===it.cid))return false;
+  const c={id:uid(),q:it.q,c:it.c,a:it.a,ai:it.ai,e:it.e,at:Date.now(),prov:v.prov,model:v.model};
+  p.vars.push(c);it.cid=c.id;P.put(p);return true;
+}
+function varsHTML(p){const l=p.vars||[];if(!l.length)return '';
+  return `<div class="varbox"><div class="aih"><b>틀린 변형 문제 ${l.length}</b><span class="sp"></span><button type="button" class="ghost" data-vretry="${esc(p.id)}">모두 다시 풀기</button></div>
+  ${l.map((x,i)=>`<details><summary>변형 문제 ${i+1} <small>${fmtDate(x.at)}</small></summary><div class="rich">${rich(x.q)}</div>
+    ${x.c.length?`<ol class="clist">${x.c.map((c,j)=>`<li class="${j===x.ai?'right':''}">${rich(c)}</li>`).join('')}</ol>`:''}
+    <div class="ansbox"><b>정답</b><div class="rich">${rich(x.a)}</div><b>풀이</b><div class="rich">${rich(x.e)}</div></div>
+    <button type="button" class="ghost danger" data-vdel="${esc(x.id)}">삭제</button></details>`).join('')}</div>`}
+document.addEventListener('click',async e=>{
+  const r=e.target.closest('[data-vretry]'),d=e.target.closest('[data-vdel]');if(!r&&!d)return;
+  const p=probs.find(x=>x.id===detId);if(!p?.vars)return;
+  if(d){if(!await ask('이 변형 문제를 삭제할까요?','삭제'))return;p.vars=p.vars.filter(x=>x.id!==d.dataset.vdel);await P.put(p);
+    $('#detVars').innerHTML=varsHTML(p);typeset($('#detVars'));renderNotes();return}
+  U().variant={src:p.id,items:p.vars.map(x=>({q:x.q,c:x.c,a:x.a,ai:x.ai,e:x.e,cid:x.id})),res:{},prov:'',model:'저장된 변형 문제',at:Date.now()};
+  saveUsers();closeD('#detDlg');revMode='vsolve';go('review');
+});
+
+$('#rev').addEventListener('click',e=>{
+  const t=e.target,v=U().variant;
+  const vs=t.closest('[data-vs]');if(vs){vSub=vs.dataset.vs;renderVPick();return}
+  const vp=t.closest('[data-vp]');if(vp){pickV(vp.dataset.vp);return}
+  if(t.closest('#vRand')){const c=$$('[data-vp]');if(c.length){const x=c[Math.random()*c.length|0];pickV(x.dataset.vp);x.scrollIntoView({block:'center',behavior:'smooth'})}return}
+  if(t.closest('#vGo')){genVariants();return}
+  if(t.closest('#vAgain')){vSel=v&&v.src;revMode='vpick';genVariants();return}
+  if(t.closest('#vReveal')){$('#vAns').hidden=false;t.closest('#vReveal').hidden=true;return}
+  const vk=t.closest('[data-vok]');if(vk){vRecord(vk.dataset.vok==='1');renderReview();scrollTo(0,0);return}
+  if(t.closest('[data-vnext]')){renderReview();scrollTo(0,0);return}
+  const ch=t.closest('[data-ch]');
+  if(ch&&!ch.disabled){
+    const cur=v.items.findIndex((_,i)=>!(i in v.res)),it=v.items[cur],i=+ch.dataset.ch,all=$$('.choice');
+    all.forEach(b=>b.disabled=true);$('#vAns').hidden=false;
+    if(it.ai>=0){
+      const ok=i===it.ai;all[it.ai].classList.add('right');if(!ok)ch.classList.add('wrong');vRecord(ok);
+      $('#vJudge').innerHTML=`<p class="vres ${ok?'o':'x'}">${ok?'정답이에요!':'아쉬워요, 오답이에요.'}</p><button class="pri" data-vnext>${cur+1<v.items.length?'다음 문제':'결과 보기'}</button>`;
+    }else{ch.classList.add('mine');$('#vJudge').innerHTML=vJudgeHTML()}
+  }
+});
+
+/* ---------- character shop ---------- */
+let cat='color';
+function renderChar(){
+  const u=U();$('#bigChar').innerHTML=charSVG(u.eq);$('#pts2').textContent=u.points;
+  $('#cats').innerHTML=CATS.map(([c,l])=>`<button data-c="${c}" aria-pressed="${c===cat}">${l}</button>`).join('');
+  $('#items').innerHTML=SHOP.filter(s=>s.cat===cat).map(s=>{
+    const own=u.owned.includes(s.id),on=u.eq[s.cat]===s.id;
+    return `<div class="item ${on?'on':''}">${charSVG({...u.eq,[s.cat]:s.id})}<div><b>${esc(s.name)}</b>
+      ${on?'<button disabled>착용 중</button>':own?`<button data-w="${s.id}">착용하기</button>`:`<button class="buy" data-b="${s.id}" ${u.points<s.price?'disabled':''}>${s.price}P 구매</button>`}</div></div>`}).join('');
+}
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderChar()}});
+$('#items').addEventListener('click',async e=>{const u=U(),b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.w){const s=SI(b.dataset.w);u.eq[s.cat]=s.id;saveUsers()}
+  else if(b.dataset.b){const s=SI(b.dataset.b);if(u.points<s.price)return;
+    if(!await ask(`${s.name}을(를) ${s.price}P에 살까요?`,'구매'))return;
+    u.points-=s.price;u.owned.push(s.id);u.eq[s.cat]=s.id;saveUsers();toast(s.name+' 구매 완료!')}
+  header();renderChar()});
+
+/* ---------- math rendering ---------- */
+const KX='https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/';
+let kxp=null;
+const addScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+function loadKatex(){return kxp||(kxp=(async()=>{
+  const l=document.createElement('link');l.rel='stylesheet';l.href=KX+'katex.min.css';document.head.appendChild(l);
+  await addScript(KX+'katex.min.js');await addScript(KX+'contrib/auto-render.min.js')})().catch(e=>{kxp=null;throw e}))}
+const MATH=/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g;
+function rich(t){
+  const m=[];t=String(t??'').replace(MATH,x=>{m.push(x);return '\u0000'+(m.length-1)+'\u0000'});
+  return esc(t).split('\n').map(l=>{
+    if(/^\s*#{1,4}\s/.test(l))return `<h4>${l.replace(/^\s*#+\s/,'')}</h4>`;
+    if(/^\s*[-*•]\s/.test(l))return `<p class="li">${l.replace(/^\s*[-*•]\s/,'')}</p>`;
+    return l.trim()?`<p>${l}</p>`:'';
+  }).join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\u0000(\d+)\u0000/g,(_,i)=>esc(m[i]));
+}
+async function typeset(el){
+  if(!el||!/\$|\\\(|\\\[/.test(el.textContent))return;
+  try{await loadKatex();window.renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false})}catch{}
+}
+const prevT=new WeakMap();
+function updPrev(t){const d=t.nextElementSibling,v=t.value;
+  if(!/\$|\\\(|\\\[/.test(v)){d.hidden=true;return}
+  d.hidden=false;d.innerHTML=rich(v);typeset(d)}
+document.addEventListener('input',e=>{const t=e.target;if(!t.matches('[data-prev]'))return;clearTimeout(prevT.get(t));prevT.set(t,setTimeout(()=>updPrev(t),250))});
+
+/* ---------- AI ---------- */
+const PROV={claude:'Claude',gemini:'Gemini',openai:'GPT'};
+const DEFM={claude:'claude-opus-5-5',gemini:'gemini-flash-latest',openai:''};
+const KEYHELP={claude:'Anthropic 콘솔(console.anthropic.com) → API Keys에서 발급해요.',gemini:'Google AI Studio(aistudio.google.com) → Get API key에서 발급해요. 무료 사용량이 있어요.',openai:'OpenAI 플랫폼(platform.openai.com) → API keys에서 발급해요. 모델을 비워 두면 최신 모델을 자동으로 골라요.'};
+const CLAUDE_FB=['claude-fable-5-2','claude-fable-5-1','claude-opus-5-5','claude-opus-5','claude-sonnet-5-5'];
+const aiCfg=()=>{const u=U();return u.ai||(u.ai={provider:'claude',keys:{},models:{}})};
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
+async function req(url,opt){
+  let r;
+  try{r=await fetch(url,opt)}catch{throw new Error('AI 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. (Claude 아티팩트 화면에서는 외부 연결이 막혀 있어 HTML 파일을 직접 열어야 해요.)')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.error?.message||j.message||'';throw new Error((r.status===401||r.status===403?'API 키를 확인해 주세요. ':r.status===429?'사용량 한도에 걸렸어요. 잠시 후 다시 시도해 주세요. ':`오류 ${r.status}. `)+m)}
+  return j;
+}
+const CH=k=>({'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});
+async function listModels(p,k){
+  if(p==='claude')return (await req('https://api.anthropic.com/v1/models?limit=100',{headers:CH(k)})).data.map(m=>m.id);
+  if(p==='gemini')return (await req('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}})).models
+    .filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''));
+  return (await req('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+k}})).data
+    .filter(m=>/^(gpt|o\d|chatgpt)/.test(m.id)&&!/audio|realtime|tts|transcribe|image|search|embed/.test(m.id)).sort((a,b)=>b.created-a.created).map(m=>m.id);
+}
+async function callLLM({cfg=aiCfg(),system='',text,image,schema}){
+  const p=cfg.provider,k=(cfg.keys[p]||'').trim();
+  if(!k)throw Object.assign(new Error(`AI 설정에서 ${PROV[p]} API 키를 입력해 주세요.`),{nokey:1});
+  let model=cfg.models[p]||DEFM[p];
+  if(!model){model=(await listModels(p,k))[0];if(!model)throw new Error('사용할 수 있는 모델을 찾지 못했어요.');cfg.models[p]=model;saveUsers()}
+  const img=image?await b64(image):null;
+  let out;
+  if(p==='claude'){
+    const body={model,max_tokens:16000,system,messages:[{role:'user',content:[...(img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}}]:[]),{type:'text',text}]}]};
+    const h={...CH(k),'content-type':'application/json'};
+    if(schema)body.output_config={format:{type:'json_schema',schema}};
+    if(CLAUDE_FB.includes(model)){body.fallbacks='default';h['anthropic-beta']='server-side-fallback-2026-07-01'}
+    const j=await req('https://api.anthropic.com/v1/messages',{method:'POST',headers:h,body:JSON.stringify(body)});
+    if(j.stop_reason==='refusal')throw new Error('AI가 이 요청에 답하지 않았어요.');
+    out=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+  }else if(p==='gemini'){
+    const body={contents:[{role:'user',parts:[...(img?[{inlineData:{mimeType:'image/jpeg',data:img}}]:[]),{text}]}]};
+    if(system)body.systemInstruction={parts:[{text:system}]};
+    if(schema)body.generationConfig={responseMimeType:'application/json'};
+    const j=await req(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':k,'content-type':'application/json'},body:JSON.stringify(body)});
+    out=(j.candidates?.[0]?.content?.parts||[]).filter(x=>x.text&&!x.thought).map(x=>x.text).join('');
+  }else{
+    const body={model,messages:[...(system?[{role:'system',content:system}]:[]),{role:'user',content:[{type:'text',text},...(img?[{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+img}}]:[])]}]};
+    if(schema)body.response_format={type:'json_schema',json_schema:{name:'result',strict:true,schema}};
+    const j=await req('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'content-type':'application/json'},body:JSON.stringify(body)});
+    out=j.choices?.[0]?.message?.content||'';
+  }
+  if(!out.trim())throw new Error('AI 응답이 비어 있어요. 다른 모델로 시도해 주세요.');
+  return {text:out.trim(),prov:p,model};
+}
+const SYS_EXPLAIN=`너는 학생의 오답노트를 돕는 친절하고 정확한 과외 선생님이야. 항상 한국어로 답해.
+수식은 LaTeX로 쓰고, 문장 속 수식은 $...$, 따로 떨어진 수식은 $$...$$로 감싸.
+마크다운은 ### 제목, - 목록, **굵게**만 써. 표와 코드 블록은 쓰지 마.`;
+async function explain(p){
+  const text=`첨부한 이미지는 학생이 틀린 문제야.
+과목: ${p.subject||'미정'}
+단원·태그: ${p.tags||'없음'}
+학생이 적어 둔 정답·풀이: ${p.answer||'없음'}
+학생이 적은 틀린 이유: ${p.memo||'없음'}
+
+아래 순서로 간결하게 설명해 줘.
+### 문제 요약
+### 핵심 개념
+### 단계별 풀이
+### 틀린 이유 분석
+학생이 적은 틀린 이유를 바탕으로, 다음에 같은 실수를 피하는 방법을 알려 줘.
+학생이 적은 정답과 네 풀이 결과가 다르면 그 사실을 분명히 알려 줘. 이미지가 잘려 문제를 다 읽을 수 없으면 읽을 수 있는 범위에서 답하고 그 사실을 말해 줘.`;
+  const r=await callLLM({system:SYS_EXPLAIN,text,image:p.blob});
+  return {...r,at:Date.now()};
+}
+function aiHTML(p){const a=p.ai;
+  return `<div class="aibox" data-pid="${esc(p.id)}"><div class="aih"><b>AI 해설</b>${a?`<small>${esc(PROV[a.prov]||a.prov)} · ${esc(a.model)} · ${fmtDate(a.at)}</small>`:''}<span class="sp"></span>
+    <button type="button" class="ghost" data-ai="${esc(p.id)}">${a?'다시 받기':'AI 해설 받기'}</button></div>
+    <div class="aibody rich">${a?rich(a.text):'<p class="hint">문제 이미지와 메모를 AI에게 보내 풀이와 틀린 이유 분석을 받아요.</p>'}</div></div>`}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ai]');if(!b)return;
+  const p=probs.find(x=>x.id===b.dataset.ai),box=b.closest('.aibox'),body=box.querySelector('.aibody'),prev=body.innerHTML;
+  b.disabled=true;body.innerHTML=`<p class="hint">${esc(PROV[aiCfg().provider])}가 문제를 살펴보는 중이에요… 1~2분 걸릴 수 있어요.</p>`;
+  try{
+    p.ai=await explain(p);await P.put(p);
+    const t=document.createElement('div');t.innerHTML=aiHTML(p);const nb=t.firstElementChild;box.replaceWith(nb);typeset(nb);
+  }catch(err){
+    body.innerHTML=prev+`<p class="err">${esc(err.message)}</p>`;b.disabled=false;
+    if(err.nokey)openAI();
+  }
+});
+
+let draft=null;
+const aiMsg=(m,bad)=>{const e=$('#aiMsg');e.textContent=m;e.style.color=bad?'var(--red)':''};
+function openAI(){const a=aiCfg();draft={provider:a.provider,keys:{...a.keys},models:{...a.models}};showProv();aiMsg('');openD('#aiDlg')}
+function stash(){draft.keys[draft.provider]=$('#aiKey').value.trim();draft.models[draft.provider]=$('#aiModel').value.trim()}
+function showProv(){const p=draft.provider;
+  $$('#aiProv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
+  $('#aiKey').value=draft.keys[p]||'';$('#aiModel').value=draft.models[p]||'';
+  $('#aiModel').placeholder=DEFM[p]||'비워 두면 최신 모델 자동 선택';
+  $('#aiKeyHelp').textContent=KEYHELP[p];$('#aiPick').hidden=true}
+$('#aiBtn').onclick=openAI;
+$('#aiProv').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;stash();draft.provider=b.dataset.p;showProv();aiMsg('')});
+$('#aiList').onclick=async()=>{stash();const p=draft.provider,k=draft.keys[p];if(!k)return aiMsg('API 키를 먼저 입력해 주세요.',1);
+  aiMsg('모델 목록을 불러오는 중…');
+  try{const l=await listModels(p,k),cur=$('#aiModel').value;
+    $('#aiPick').innerHTML='<option value="">목록에서 모델 고르기</option>'+l.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${esc(m)}</option>`).join('');
+    $('#aiPick').hidden=false;aiMsg(`${l.length}개 모델을 찾았어요.`)}catch(e){aiMsg(e.message,1)}};
+$('#aiPick').onchange=e=>{if(e.target.value)$('#aiModel').value=e.target.value};
+$('#aiTest').onclick=async()=>{stash();aiMsg('연결 확인 중…');
+  try{const r=await callLLM({cfg:draft,text:'연결 테스트야. "연결 성공"이라고만 답해.'});$('#aiModel').value=draft.models[draft.provider]||r.model;aiMsg(`연결 성공 (${r.model}): ${r.text.slice(0,40)}`)}catch(e){aiMsg(e.message,1)}};
+$('#aiForm').addEventListener('submit',e=>{e.preventDefault();stash();Object.assign(aiCfg(),draft);saveUsers();closeD('#aiDlg');toast(`AI 설정을 저장했어요 (${PROV[draft.provider]})`)});
+
+/* ---------- answer keys & grading ---------- */
+const hasAI=()=>{const a=aiCfg();return !!a.keys[a.provider]};
+function normAns(s){
+  s=String(s??'').normalize('NFKC').trim();
+  s=s.replace(/\\[dt]frac/g,'\\frac').replace(/\\left|\\right|\\[,;!: ]|\$/g,'').replace(/\s+/g,'').toLowerCase();
+  s=s.replace(/^(정답|답|answer|ans)[:：]?/,'').replace(/[.。]+$/,'').replace(/번$/,'');
+  if((s.match(/=/g)||[]).length===1&&/^[a-z]=/.test(s))s=s.slice(2);
+  return s;
+}
+function numVal(s){
+  let m=s.match(/^(-?)\\frac\{(-?[\d.]+)\}\{(-?[\d.]+)\}$/);if(m)return (m[1]?-1:1)*m[2]/m[3];
+  m=s.match(/^(-?[\d.]+)\/(-?[\d.]+)$/);if(m)return m[1]/m[2];
+  return /^-?\d+(\.\d+)?$/.test(s)?+s:null;
+}
+function localMatch(a,b){const x=normAns(a),y=normAns(b);if(!x||!y)return false;if(x===y)return true;
+  const p=numVal(x),q=numVal(y);return p!==null&&q!==null&&isFinite(p)&&isFinite(q)&&Math.abs(p-q)<1e-9*Math.max(1,Math.abs(p))}
+const GSCHEMA={type:'object',additionalProperties:false,required:['correct','reason'],properties:{correct:{type:'boolean'},reason:{type:'string'}}};
+const SYS_GRADE=`너는 공정한 채점관이야. 학생 답이 정답과 수학적·의미적으로 같은 답인지 판정해.
+분수와 소수, 항의 순서, 곱셈 기호, 괄호, 단위 생략, 띄어쓰기 같은 표기 차이는 같은 답으로 봐.
+값이나 내용이 다르거나, 정답이 여러 개인데 일부만 썼으면 오답이야. reason은 한국어 한 문장. 지정한 JSON 형식만 출력해.`;
+async function gradeShort(key,user,subject){
+  if(localMatch(key,user))return {ok:true,how:'match'};
+  if(!hasAI())return {ok:false,how:'match'};
+  const r=await callLLM({system:SYS_GRADE,text:`과목: ${subject||'미정'}\n정답: ${key}\n학생 답: ${user}\n\nJSON 형식: {"correct":true 또는 false,"reason":"판정 이유"}`,schema:GSCHEMA});
+  const j=parseJSON(r.text);return {ok:j.correct===true,how:'ai',reason:String(j.reason||'')};
+}
+const KSCHEMA={type:'object',additionalProperties:false,required:['type','answer','explanation'],properties:{type:{type:'string',enum:['choice','short']},answer:{type:'string'},explanation:{type:'string'}}};
+const SYS_KEY=`너는 정확한 문제 풀이 선생님이야. 한국어로 써. 수식은 LaTeX로 쓰고 $...$로 감싸. 지정한 JSON 형식만 출력해.`;
+async function estimateKey(blob,m){
+  const text=`첨부 이미지의 문제를 직접 풀어 최종 정답을 구해 줘.
+과목: ${m.subject||'미정'} / 단원·태그: ${m.tags||'없음'}
+- 이미지에 문제가 여러 개면 맨 위의 첫 문제만 풀어.
+- 보기 번호(①~⑤ 등)가 있는 객관식이면 type은 "choice", answer는 정답 보기 번호 숫자 하나(예: "3")만 써.
+- 주관식이면 type은 "short", answer는 최종 답만 간결하게 써(예: "5", "$\\frac{2}{3}$", "x=1 또는 x=3").
+- 검산까지 마친 뒤 답해. explanation에는 핵심 풀이를 3~6줄로 써.
+JSON 형식: {"type":"choice 또는 short","answer":"...","explanation":"..."}`;
+  const r=await callLLM({system:SYS_KEY,text,image:blob,schema:KSCHEMA});
+  const j=parseJSON(r.text),type=j.type==='choice'?'choice':'short';
+  let key=String(j.answer??'').trim();
+  if(type==='choice'){const n=normAns(key).match(/\d+/);if(n)key=n[0]}
+  if(!key)throw new Error('예상 답안을 만들지 못했어요. 다시 시도해 주세요.');
+  return {key,type,exp:String(j.explanation??'').trim()};
+}
+async function fillKey(p){const r=await estimateKey(p.blob,p);p.key=r.key;p.keyType=r.type;p.keySrc='ai';if(!p.answer)p.answer=r.exp;await P.put(p)}
+const keyQ=[];let keyBusy=false;
+function queueKey(p){keyQ.push(p);runKeyQ()}
+async function runKeyQ(){
+  if(keyBusy)return;keyBusy=true;
+  while(keyQ.length){const p=keyQ.shift();if(!probs.includes(p)||p.key)continue;
+    try{await fillKey(p);toast(`AI 예상 답안을 채웠어요 · 남은 ${keyQ.length}개`);if(view==='notes')renderNotes()}
+    catch(e){toast('예상 답안 실패: '+e.message);if(e.nokey)keyQ.length=0}}
+  keyBusy=false;
+}
+
+/* key fields in save / detail forms */
+function keyNote(f,m,bad){const n=f.querySelector('.keynote');n.hidden=!m;n.textContent=m||'';n.style.color=bad?'var(--red)':''}
+document.addEventListener('input',e=>{if(e.target.name==='key'&&e.target.form){e.target.form.dataset.ksrc='user';keyNote(e.target.form,'')}});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-aikey]');if(!b)return;const f=b.closest('form');
+  const blob=f.id==='saveForm'?await cropBlob():probs.find(x=>x.id===detId)?.blob;if(!blob)return;
+  const t0=b.textContent;b.disabled=true;b.textContent='푸는 중…';keyNote(f,'AI가 문제를 풀고 있어요… 1~2분 걸릴 수 있어요.');
+  try{const r=await estimateKey(blob,{subject:f.elements.subject.value,tags:f.elements.tags.value});
+    f.elements.key.value=r.key;f.elements.ktype.value=r.type;
+    if(!f.elements.answer.value.trim()){f.elements.answer.value=r.exp;updPrev(f.elements.answer)}
+    f.dataset.ksrc='ai';keyNote(f,'AI 예상 답안이에요. 맞는지 확인한 뒤 저장해 주세요.')}
+  catch(err){keyNote(f,err.message,1);if(err.nokey)openAI()}
+  finally{b.disabled=false;b.textContent=t0}
+});
+
+/* grading UI shared by daily review and variants */
+let G=null;
+const choiceN=k=>Math.max(5,parseInt(normAns(k))||0);
+function gradeInputHTML(choice,n){
+  return choice?`<p class="hint">답을 골라 주세요.</p><div class="picks">${Array.from({length:n},(_,i)=>`<button class="pick" data-pick="${i+1}">${i+1}</button>`).join('')}</div>
+    <button class="ghost idk" data-idk>모르겠어요</button>`
+  :`<form class="ansform" id="ansForm"><label>내 답<input id="myAns" autocomplete="off" placeholder="최종 답만 입력 (예: 5, 2/3, x=1)"></label>
+    <div class="btns"><button class="pri">채점하기</button><button type="button" class="ghost" data-idk>모르겠어요</button></div>
+    <p class="hint" id="gradeMsg" role="status"></p></form>`;
+}
+function finish(ok,why){
+  if(!G||G.done)return;G.done=true;G.record(ok);
+  $('#gradeArea').hidden=true;$('#after').hidden=false;
+  const m=$('#resMsg');m.className='vres '+(ok?'o':'x');m.textContent=ok?'정답이에요!':'아쉬워요, 오답이에요.';$('#resWhy').textContent=why||'';
+}
+$('#rev').addEventListener('submit',async e=>{
+  if(e.target.id!=='ansForm')return;e.preventDefault();
+  const user=$('#myAns').value.trim();if(!user||!G||G.done)return;
+  const btn=e.target.querySelector('.pri'),msg=$('#gradeMsg');btn.disabled=true;msg.style.color='';
+  if(!localMatch(G.key,user)&&hasAI())msg.textContent='표기가 달라 AI가 같은 답인지 확인하는 중이에요…';
+  try{const r=await gradeShort(G.key,user,G.subject);finish(r.ok,`내 답: ${user}`+(r.how==='ai'&&r.reason?` · AI 판정: ${r.reason}`:''))}
+  catch(err){msg.textContent='AI 채점 실패: '+err.message;msg.style.color='var(--red)';btn.disabled=false}
+});
+$('#rev').addEventListener('click',async e=>{
+  const t=e.target;
+  const pk=t.closest('[data-pick]');if(pk&&G){finish(+pk.dataset.pick===parseInt(normAns(G.key)),`내 답: ${pk.dataset.pick}번`);return}
+  if(t.closest('[data-idk]')&&G){finish(false,'모르겠어요를 골랐어요.');return}
+  if(t.closest('[data-next]')){renderReview();scrollTo(0,0);return}
+  if(t.closest('[data-selfj]')&&G?.p){const ga=$('#gradeArea');
+    ga.innerHTML=keyBox(G.p)+`<p class="hint" style="margin:14px 0 8px">맞혔나요?</p><div class="judge"><button class="y" data-self="1">맞혔어요 +${PT.ok}</button><button class="n" data-self="0">또 틀렸어요 +${PT.no}</button></div>`;
+    typeset(ga);return}
+  const sj=t.closest('[data-self]');if(sj&&G?.p){judge(G.p,sj.dataset.self==='1',true);return}
+  const ek=t.closest('[data-estk]');
+  if(ek&&G?.p){const m=$('#estMsg');ek.disabled=true;m.style.color='';m.textContent='AI가 문제를 풀고 있어요… 1~2분 걸릴 수 있어요.';
+    try{await fillKey(G.p);toast('AI 예상 답안을 등록했어요');renderReview()}
+    catch(err){m.textContent=err.message;m.style.color='var(--red)';ek.disabled=false;if(err.nokey)openAI()}}
+});
+function keyBox(p){return `<div class="ansbox"><b>정답${p.keySrc==='ai'?' (AI 예상)':''}</b><div class="rich">${p.key?(p.keyType==='choice'?esc(p.key)+'번':rich(p.key)):'등록된 정답이 없어요.'}</div>
+  ${p.answer?`<b>풀이 · 메모</b><div class="rich">${rich(p.answer)}</div>`:''}${p.memo?`<b>지난번 틀린 이유</b><div class="rich">${rich(p.memo)}</div>`:''}</div>`}
+const noKeyHTML=()=>`<div class="ansbox"><p style="margin:0">정답이 등록되지 않아 자동 채점을 할 수 없어요.</p>
+  <div class="btns"><button class="pri" data-estk>AI 예상 답안 만들기</button><button class="ghost" data-selfj>직접 채점하기</button></div><p class="hint" id="estMsg" role="status"></p></div>`;
+
+
+/* ---------- start ---------- */
+const sess=LS.get('odap.session',null);
+if(sess&&users[sess])login(sess);
+}
+</script>
+</body>
+</html>
