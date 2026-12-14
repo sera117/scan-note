@@ -608,9 +608,10 @@ function charSVG(eq={}){
     'i-award':`<g transform="translate(43 151) rotate(-8)"><rect x="-23" y="-31" width="46" height="60" rx="4" fill="#fffdf8" ${S}/><path d="M-13-15H13M-13-5H13" stroke="#df5d5d" stroke-width="3"/><text x="0" y="6" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#b44646">상장</text><path d="M-6 28L-12 43L0 37L12 43L6 28Z" fill="#e45b62" ${S}/></g>`,
     'i-exam':`<g transform="translate(43 151) rotate(-8)"><rect x="-23" y="-31" width="46" height="60" rx="4" fill="#fffdf8" ${S}/><path d="M-13-17H13M-13-9H0M-13 0H-7M-13 8H-7" stroke="#7b8b9b" stroke-width="2.5" stroke-linecap="round"/><text x="5" y="16" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#e34444">100점</text></g>`
   }[eq.item]||'';
+  const pigSize=species==='ch-pig'?'x="15" y="14" width="170" height="192"':'x="0" y="0" width="200" height="220"';
   return `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name}">
     ${bg}
-    <image href="${images[species]||images['ch-simple']}" x="0" y="0" width="200" height="220" preserveAspectRatio="xMidYMid meet"/>
+    <image href="${images[species]||images['ch-simple']}" ${pigSize} preserveAspectRatio="xMidYMid meet"/>
     ${faceDeco}${hat}${item}
   </svg>`;
 }
