@@ -576,14 +576,50 @@ const SI=id=>SHOP.find(s=>s.id===id);
 let gid=0;
 function charSVG(eq={}){
   eq={...DEF,...eq};
-  const k='g'+(++gid), col=(SI(eq.color)||SI(DEF.color)).v, species=eq.species, S='stroke="#1b1d22" stroke-width="3" stroke-linejoin="round"';
+  const k='g'+(++gid), col=(SI(eq.color)||SI(DEF.color)).v, species=eq.species, S='stroke="#1b1d22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"';
   const animal=({
-    'ch-dog':{name:'강아지',ears:`<path d="M78 52Q57 48 62 77Q68 88 82 73ZM122 52Q143 48 138 77Q132 88 118 73Z" fill="${col}" ${S}/>`,detail:`<ellipse cx="100" cy="73" rx="11" ry="8" fill="#fff3df" ${S}/><ellipse cx="100" cy="70" rx="4" ry="3" fill="#1b1d22"/>`},
-    'ch-monkey':{name:'원숭이',ears:`<circle cx="70" cy="65" r="11" fill="${col}" ${S}/><circle cx="130" cy="65" r="11" fill="${col}" ${S}/><circle cx="70" cy="65" r="5" fill="#f3c8a4"/><circle cx="130" cy="65" r="5" fill="#f3c8a4"/>`,detail:`<ellipse cx="100" cy="74" rx="16" ry="11" fill="#f3c8a4" ${S}/>`},
-    'ch-rabbit':{name:'토끼',ears:`<ellipse cx="85" cy="36" rx="9" ry="24" transform="rotate(-12 85 36)" fill="${col}" ${S}/><ellipse cx="115" cy="36" rx="9" ry="24" transform="rotate(12 115 36)" fill="${col}" ${S}/><ellipse cx="85" cy="36" rx="4" ry="16" transform="rotate(-12 85 36)" fill="#ffb5c5"/><ellipse cx="115" cy="36" rx="4" ry="16" transform="rotate(12 115 36)" fill="#ffb5c5"/>`,detail:`<ellipse cx="100" cy="74" rx="8" ry="6" fill="#fff3df" ${S}/><path d="M97 77Q100 80 103 77" stroke="#1b1d22" stroke-width="2.5" fill="none" stroke-linecap="round"/>`},
-    'ch-cat':{name:'고양이',ears:`<path d="M75 60L75 35L96 52ZM125 60L125 35L104 52Z" fill="${col}" ${S}/><path d="M80 50L80 42L88 51ZM120 50L120 42L112 51Z" fill="#ffb5c5"/>`,detail:`<path d="M94 75L100 79L106 75M100 79Q96 84 92 81M100 79Q104 84 108 81" stroke="#1b1d22" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M82 77L68 74M82 82L68 84M118 77L132 74M118 82L132 84" stroke="#1b1d22" stroke-width="2"/>`},
-    'ch-pig':{name:'돼지',ears:`<path d="M78 55Q67 37 83 43L97 55ZM122 55Q133 37 117 43L103 55Z" fill="${col}" ${S}/>`,detail:`<ellipse cx="100" cy="75" rx="13" ry="9" fill="#ff9da8" ${S}/><ellipse cx="95" cy="75" rx="2" ry="3" fill="#1b1d22"/><ellipse cx="105" cy="75" rx="2" ry="3" fill="#1b1d22"/>`}
-  })[species]||{name:'심플 캐릭터',ears:'',detail:''};
+    'ch-dog':{name:'강아지',
+      ears:`<path d="M75 53Q53 45 58 76Q62 94 79 82L88 62ZM125 53Q147 45 142 76Q138 94 121 82L112 62Z" fill="${col}" ${S}/><path d="M65 61Q60 78 71 83M135 61Q140 78 129 83" fill="none" stroke="#bd7652" stroke-width="5"/>`,
+      tail:`<path d="M126 133Q157 119 151 99Q147 91 141 99" fill="none" stroke="#1b1d22" stroke-width="13"/><path d="M126 133Q157 119 151 99Q147 91 141 99" fill="none" stroke="${col}" stroke-width="8"/>`,
+      limbs:`<path d="M82 145L78 174M118 145L122 174" fill="none" stroke="#1b1d22" stroke-width="16"/><path d="M82 145L78 174M118 145L122 174" fill="none" stroke="${col}" stroke-width="10"/><ellipse cx="75" cy="176" rx="13" ry="7" fill="#fff4e8" ${S}/><ellipse cx="125" cy="176" rx="13" ry="7" fill="#fff4e8" ${S}/><path d="M76 111Q62 120 68 142M124 111Q138 120 132 142" fill="none" stroke="${col}" stroke-width="15" ${S}/>`,
+      body:`<path d="M72 105Q100 94 128 105L127 151Q100 166 73 151Z" fill="${col}" ${S}/>`,
+      head:`<circle cx="100" cy="70" r="33" fill="${col}" ${S}/>`,
+      clothes:`<path d="M76 123Q100 130 124 123L124 151Q100 163 76 151Z" fill="#4d83c7" ${S}/><path d="M82 111L89 126M118 111L111 126" fill="none" stroke="#4d83c7" stroke-width="7" ${S}/><circle cx="91" cy="137" r="2" fill="#fff"/><circle cx="109" cy="137" r="2" fill="#fff"/>`,
+      features:`<circle cx="87" cy="67" r="2.8" fill="#1b1d22"/><circle cx="113" cy="67" r="2.8" fill="#1b1d22"/><ellipse cx="100" cy="80" rx="18" ry="13" fill="#fff2df" ${S}/><path d="M94 75Q100 68 106 75Q105 82 100 82Q95 82 94 75Z" fill="#1b1d22"/><path d="M100 82V87M100 87Q95 92 91 88M100 87Q105 92 109 88" fill="none" stroke="#1b1d22" stroke-width="2.5"/>`},
+    'ch-monkey':{name:'원숭이',
+      ears:`<circle cx="67" cy="69" r="16" fill="${col}" ${S}/><circle cx="67" cy="69" r="8" fill="#d99666"/><circle cx="133" cy="69" r="16" fill="${col}" ${S}/><circle cx="133" cy="69" r="8" fill="#d99666"/>`,
+      tail:`<path d="M123 139Q153 146 149 166Q147 176 138 169Q132 163 141 160" fill="none" stroke="#1b1d22" stroke-width="10"/><path d="M123 139Q153 146 149 166Q147 176 138 169Q132 163 141 160" fill="none" stroke="${col}" stroke-width="6"/>`,
+      limbs:`<path d="M83 146L79 175M117 146L121 175" fill="none" stroke="#1b1d22" stroke-width="13"/><path d="M83 146L79 175M117 146L121 175" fill="none" stroke="${col}" stroke-width="8"/><ellipse cx="77" cy="177" rx="10" ry="6" fill="#d99666" ${S}/><ellipse cx="123" cy="177" rx="10" ry="6" fill="#d99666" ${S}/><path d="M77 108Q59 121 64 145M123 108Q141 121 136 145" fill="none" stroke="#1b1d22" stroke-width="12"/><path d="M77 108Q59 121 64 145M123 108Q141 121 136 145" fill="none" stroke="${col}" stroke-width="7"/>`,
+      body:`<ellipse cx="100" cy="132" rx="27" ry="34" fill="${col}" ${S}/>`,
+      head:`<circle cx="100" cy="69" r="31" fill="${col}" ${S}/>`,
+      clothes:`<path d="M77 111Q100 101 123 111L120 139Q100 150 80 139Z" fill="#f2bc45" ${S}/><path d="M81 119H119M80 130H120" stroke="#e76c4c" stroke-width="6"/>`,
+      features:`<path d="M82 73Q83 91 100 91Q117 91 118 73Q117 57 100 57Q83 57 82 73Z" fill="#d99666" ${S}/><ellipse cx="100" cy="77" rx="12" ry="8" fill="#edb57e"/><circle cx="89" cy="67" r="2.8" fill="#1b1d22"/><circle cx="111" cy="67" r="2.8" fill="#1b1d22"/><circle cx="94" cy="77" r="2" fill="#1b1d22"/><circle cx="106" cy="77" r="2" fill="#1b1d22"/>`},
+    'ch-rabbit':{name:'토끼',
+      ears:`<path d="M82 59Q68 32 77 17Q84 7 91 22L99 56ZM108 56L119 18Q125 7 132 17Q139 33 120 61Z" fill="${col}" ${S}/><path d="M81 45Q76 27 81 21Q87 18 89 31L93 50ZM116 50L124 23Q130 19 131 26Q130 39 122 51Z" fill="#f49aaa"/>`,
+      tail:`<circle cx="129" cy="143" r="10" fill="#fff4e8" ${S}/>`,
+      limbs:`<path d="M88 143L84 162M112 143L116 162" fill="none" stroke="#1b1d22" stroke-width="13"/><path d="M88 143L84 162M112 143L116 162" fill="none" stroke="${col}" stroke-width="8"/><ellipse cx="77" cy="166" rx="18" ry="8" fill="#fff4e8" ${S}/><ellipse cx="123" cy="166" rx="18" ry="8" fill="#fff4e8" ${S}/><path d="M80 111Q69 123 73 139M120 111Q131 123 127 139" fill="none" stroke="${col}" stroke-width="12" ${S}/>`,
+      body:`<path d="M82 106Q100 97 118 106L116 147Q100 158 84 147Z" fill="${col}" ${S}/>`,
+      head:`<ellipse cx="100" cy="72" rx="29" ry="28" fill="${col}" ${S}/>`,
+      clothes:`<path d="M80 119Q100 125 120 119L130 149Q100 160 70 149Z" fill="#ef8da6" ${S}/><path d="M88 116L100 126L112 116" fill="#fff4e8" ${S}/><circle cx="100" cy="137" r="3" fill="#ffd23f"/>`,
+      features:`<circle cx="91" cy="69" r="2.8" fill="#1b1d22"/><circle cx="109" cy="69" r="2.8" fill="#1b1d22"/><ellipse cx="93" cy="79" rx="7" ry="8" fill="#fff4e8" ${S}/><ellipse cx="107" cy="79" rx="7" ry="8" fill="#fff4e8" ${S}/><path d="M96 77Q100 73 104 77Q103 82 100 82Q97 82 96 77Z" fill="#e77991"/><path d="M100 82V86M100 86Q96 90 93 87M100 86Q104 90 107 87" fill="none" stroke="#1b1d22" stroke-width="2.5"/>`},
+    'ch-cat':{name:'고양이',
+      ears:`<path d="M73 67L71 32L98 54ZM127 67L129 32L102 54Z" fill="${col}" ${S}/><path d="M78 54L77 41L89 54ZM122 54L123 41L111 54Z" fill="#f49aaa"/>`,
+      tail:`<path d="M126 137Q157 117 153 145Q151 159 139 154" fill="none" stroke="#1b1d22" stroke-width="12"/><path d="M126 137Q157 117 153 145Q151 159 139 154" fill="none" stroke="${col}" stroke-width="7"/>`,
+      limbs:`<path d="M87 145L85 175M113 145L115 175" fill="none" stroke="#1b1d22" stroke-width="13"/><path d="M87 145L85 175M113 145L115 175" fill="none" stroke="${col}" stroke-width="8"/><ellipse cx="81" cy="177" rx="11" ry="6" fill="#fff4e8" ${S}/><ellipse cx="119" cy="177" rx="11" ry="6" fill="#fff4e8" ${S}/><path d="M78 108Q65 120 70 143M122 108Q135 120 130 143" fill="none" stroke="${col}" stroke-width="12" ${S}/>`,
+      body:`<path d="M79 105Q100 97 121 105L119 151Q100 160 81 151Z" fill="${col}" ${S}/>`,
+      head:`<path d="M72 70L70 43L91 56Q100 52 109 56L130 43L128 70Q128 99 100 101Q72 99 72 70Z" fill="${col}" ${S}/>`,
+      clothes:`<path d="M80 119Q100 126 120 119L120 150Q100 158 80 150Z" fill="#5b87bd" ${S}/><path d="M83 131H117M83 140H117" stroke="#f4e3b2" stroke-width="4"/>`,
+      features:`<circle cx="89" cy="72" r="2.8" fill="#1b1d22"/><circle cx="111" cy="72" r="2.8" fill="#1b1d22"/><path d="M94 78L100 82L106 78Q105 87 100 87Q95 87 94 78Z" fill="#f49aaa"/><path d="M100 86Q96 92 92 89M100 86Q104 92 108 89" fill="none" stroke="#1b1d22" stroke-width="2.5"/><path d="M82 82L65 78M82 87L64 88M118 82L135 78M118 87L136 88" stroke="#1b1d22" stroke-width="2"/>`},
+    'ch-pig':{name:'돼지',
+      ears:`<path d="M76 60Q59 44 66 34Q79 31 92 54ZM124 60Q141 44 134 34Q121 31 108 54Z" fill="${col}" ${S}/><path d="M72 45Q70 39 75 40L84 52ZM128 45Q130 39 125 40L116 52Z" fill="#ed8d98"/>`,
+      tail:`<path d="M126 139Q151 143 147 158Q144 168 136 162Q132 157 139 154" fill="none" stroke="#1b1d22" stroke-width="9"/><path d="M126 139Q151 143 147 158Q144 168 136 162Q132 157 139 154" fill="none" stroke="${col}" stroke-width="5"/>`,
+      limbs:`<path d="M84 146L82 173M116 146L118 173" fill="none" stroke="#1b1d22" stroke-width="16"/><path d="M84 146L82 173M116 146L118 173" fill="none" stroke="${col}" stroke-width="10"/><ellipse cx="78" cy="175" rx="13" ry="7" fill="#ed8d98" ${S}/><ellipse cx="122" cy="175" rx="13" ry="7" fill="#ed8d98" ${S}/><path d="M75 111Q63 122 69 143M125 111Q137 122 131 143" fill="none" stroke="${col}" stroke-width="15" ${S}/>`,
+      body:`<path d="M70 108Q100 94 130 108L127 151Q100 168 73 151Z" fill="${col}" ${S}/>`,
+      head:`<ellipse cx="100" cy="72" rx="31" ry="29" fill="${col}" ${S}/>`,
+      clothes:`<path d="M75 122Q100 130 125 122L124 152Q100 164 76 152Z" fill="#6589bb" ${S}/><path d="M81 111L89 126M119 111L111 126" fill="none" stroke="#6589bb" stroke-width="7" ${S}/><circle cx="90" cy="139" r="2" fill="#fff"/><circle cx="110" cy="139" r="2" fill="#fff"/>`,
+      features:`<circle cx="89" cy="67" r="2.8" fill="#1b1d22"/><circle cx="111" cy="67" r="2.8" fill="#1b1d22"/><ellipse cx="100" cy="81" rx="15" ry="11" fill="#ed8d98" ${S}/><ellipse cx="95" cy="81" rx="2" ry="3" fill="#1b1d22"/><ellipse cx="105" cy="81" rx="2" ry="3" fill="#1b1d22"/>`}
+  })[species]||{name:'심플 캐릭터',ears:'',tail:'',limbs:`<path d="M85 145L82 174M115 145L118 174" fill="none" stroke="#1b1d22" stroke-width="14"/><path d="M85 145L82 174M115 145L118 174" fill="none" stroke="${col}" stroke-width="9"/><path d="M77 108L69 140M123 108L131 140" fill="none" stroke="${col}" stroke-width="13" ${S}/><ellipse cx="78" cy="176" rx="12" ry="6" fill="#fff4e8" ${S}/><ellipse cx="122" cy="176" rx="12" ry="6" fill="#fff4e8" ${S}/>`,
+    body:`<path d="M77 101Q100 92 123 101L127 150Q100 163 73 150Z" fill="${col}" ${S}/>`,head:`<circle cx="100" cy="68" r="29" fill="${col}" ${S}/>`,clothes:'',features:`<circle cx="90" cy="67" r="2.5" fill="#1b1d22"/><circle cx="110" cy="67" r="2.5" fill="#1b1d22"/><path d="M96 79Q100 82 104 79" fill="none" stroke="#1b1d22" stroke-width="2.5"/>`};
   const bg={
     'b-paper':`<rect width="200" height="200" fill="#fff6cf"/>${[40,60,80,100,120,140,160,180].map(y=>`<path d="M0 ${y}H200" stroke="#f0d98c" stroke-width="1.5"/>`).join('')}<path d="M30 0V200" stroke="#f4a0a8" stroke-width="2"/>`,
     'b-grid':`<rect width="200" height="200" fill="#eef4ff"/>${[20,40,60,80,100,120,140,160,180].map(v=>`<path d="M${v} 0V200M0 ${v}H200" stroke="#cbdcfb" stroke-width="1.2"/>`).join('')}`,
@@ -605,25 +641,9 @@ function charSVG(eq={}){
     'i-book':`<g transform="translate(34 146) rotate(-12)"><rect x="-18" y="-24" width="36" height="46" rx="3" fill="#2851a3" ${S}/><rect x="-11" y="-14" width="22" height="7" fill="#fff"/><path d="M-11 0H11" stroke="#fff" stroke-width="2"/></g>`,
     'i-trophy':`<g transform="translate(166 138)"><path d="M-15-24H15V-10C15 6-15 6-15-10Z" fill="#ffc93c" ${S}/><path d="M-15-18H-22V-10Q-22-4-14-4M15-18H22V-10Q22-4 14-4" fill="none" ${S}/><rect x="-4" y="0" width="8" height="10" fill="#ffc93c" ${S}/><rect x="-12" y="10" width="24" height="8" rx="2" fill="#8a5a2b" ${S}/></g>`
   }[eq.item]||'';
-  const ears=animal.ears, tail=species==='ch-dog'?`<path d="M123 130Q151 122 149 145" fill="none" stroke="#1b1d22" stroke-width="10" stroke-linecap="round"/><path d="M123 130Q151 122 149 145" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"/>`:
-    species==='ch-cat'?`<path d="M125 135Q157 115 151 148Q146 161 137 151" fill="none" stroke="#1b1d22" stroke-width="9" stroke-linecap="round"/><path d="M125 135Q157 115 151 148Q146 161 137 151" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`:
-    species==='ch-monkey'?`<path d="M122 143Q153 153 141 172" fill="none" stroke="#1b1d22" stroke-width="8" stroke-linecap="round"/><path d="M122 143Q153 153 141 172" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`:'';
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${animal.name}">${bg}
   <ellipse cx="100" cy="186" rx="56" ry="7" fill="#000" opacity=".12"/>
-  ${tail}${ears}
-  <path d="M88 146L84 179M112 146L116 179" stroke="#1b1d22" stroke-width="14" stroke-linecap="round"/><path d="M88 146L84 178M112 146L116 178" stroke="${col}" stroke-width="9" stroke-linecap="round"/>
-  <ellipse cx="78" cy="180" rx="12" ry="6" fill="#fff3df" ${S}/><ellipse cx="122" cy="180" rx="12" ry="6" fill="#fff3df" ${S}/>
-  <path d="M77 100Q100 91 123 100L127 149Q100 162 73 149Z" fill="${col}" ${S}/>
-  <path d="M78 106Q65 116 68 140M122 106Q135 116 132 140" fill="none" stroke="#1b1d22" stroke-width="16" stroke-linecap="round"/>
-  <path d="M78 106Q65 116 68 140M122 106Q135 116 132 140" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round"/>
-  <circle cx="68" cy="142" r="7" fill="${col}" ${S}/><circle cx="132" cy="142" r="7" fill="${col}" ${S}/>
-  <circle cx="100" cy="65" r="28" fill="${col}" ${S}/>
-  <path d="M84 51Q92 42 101 43" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".45"/>
-  <circle cx="90" cy="64" r="3.5" fill="#1b1d22"/><circle cx="110" cy="64" r="3.5" fill="#1b1d22"/>
-  <circle cx="91" cy="63" r="1.2" fill="#fff"/><circle cx="111" cy="63" r="1.2" fill="#fff"/>
-  <ellipse cx="83" cy="73" rx="5" ry="3" fill="#ff7f96" opacity=".6"/><ellipse cx="117" cy="73" rx="5" ry="3" fill="#ff7f96" opacity=".6"/>
-  <path d="M96 76Q100 80 104 76" stroke="#1b1d22" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  ${animal.detail}${face}${hat}${item}</svg>`;
+  ${animal.tail}${animal.ears}${animal.limbs}${animal.body}${animal.head}${animal.clothes}${animal.features}${face}${hat}${item}</svg>`;
 }
 $('#heroChar').innerHTML=charSVG({...DEF,hat:'h-grad',item:'i-pencil'}).replace(/<rect width="200" height="200" fill="#fff6cf"\/>.*?<path d="M30 0V200"[^>]*\/>/,'');
 
