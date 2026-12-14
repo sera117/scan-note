@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>오답 스캔노트</title>
-<meta name="claude:search" content="PDF나 사진으로 받은 문제를 스캔해 오답노트로 저장하고 관리하는 학습 앱. 로그인하면 개인 문서함에서 문제를 과목·태그·메모로 정리하고, 정답을 입력하면 자동 채점되며(정답을 모르면 AI 예상 답안), 매일 최대 5문제를 복습해 포인트를 모아 캐릭터를 꾸민다. 사용자 본인의 Claude·Gemini·GPT API 키로 AI 해설과 유사 변형 문제를 받고 수식을 렌더링한다. 노트 같은 노란 띠와 빨간 펜 색의 단일 HTML 앱.">
+<meta name="claude:search" content="PDF나 사진으로 받은 문제를 스캔해 오답노트로 저장하고 관리하는 학습 앱. 로그인하면 개인 문서함에서 문제를 과목·태그·메모로 정리하고, 정답을 입력하면 자동 채점되며(정답을 모르면 AI 예상 답안), 매일 원하는 수만큼 무작위 문제를 복습해 포인트를 모아 캐릭터를 꾸민다. 사용자 본인의 Claude·Gemini·GPT API 키로 AI 해설과 유사 변형 문제를 받고 수식을 렌더링한다. 노트 같은 노란 띠와 빨간 펜 색의 단일 HTML 앱.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -284,7 +284,7 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
   <div class="hero">
     <div id="heroChar"></div>
     <h1>오답 스캔노트</h1>
-    <p>PDF로 받은 문제를 스캔해 나만의 오답노트로 정리하고, 매일 최대 5문제씩 다시 풀며 포인트를 모아 캐릭터를 꾸며요.</p>
+    <p>PDF로 받은 문제를 스캔해 나만의 오답노트로 정리하고, 매일 원하는 수만큼 무작위 문제를 다시 풀며 포인트를 모아 캐릭터를 꾸며요.</p>
   </div>
   <div class="side">
     <form id="authForm" autocomplete="on">
@@ -750,7 +750,7 @@ function renderNotes(){
   $('#subTools').hidden=!curSub;
   const f=curSub, base=probs.filter(p=>!f||p.subject===f);
   const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
-  const r=U().review, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / 5';
+  const r=U().review, defaultCount=Math.min(5,probs.length), dailyCount=U().dailyCount||defaultCount, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / '+dailyCount;
   $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
     .map(([n,l,h])=>`<div class="${h?'hot':''}"><b>${n}</b><span>${l}</span></div>`).join('');
   $('#grid').innerHTML=list.map(p=>{const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
@@ -912,10 +912,11 @@ function renderReview(){({home:revHome,daily:renderDaily,vpick:renderVPick,vsolv
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
 
 function revHome(){
-  const u=U(),r=todaySet(),n=Math.min(5,probs.length),v=u.variant;
+  const u=U(),r=todaySet(),defaultCount=Math.min(5,probs.length),n=r?r.ids.length:(u.dailyCount||defaultCount),v=u.variant;
   const ids=r?r.ids.filter(id=>probs.some(p=>p.id===id)):[],done=r?ids.filter(id=>id in r.res).length:0;
   const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?`오답노트에서 무작위로 고른 ${n}문제가 기다리고 있어요.`:done<ids.length?`${ids.length}문제 중 ${done}문제를 풀었어요.`:`오늘 ${ids.length}문제를 모두 풀었어요. 내일 새 문제가 준비돼요.`;
-  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<button class="big" data-rev="daily">${!r?'시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button>`;
+  const countOptions=probs.length?Array.from({length:probs.length},(_,i)=>i+1).map(count=>`<option value="${count}" ${(u.dailyCount||defaultCount)===count?'selected':''}>${count}문제</option>`).join(''):'';
+  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<div class="btns">${r?'':`<label style="width:150px;color:var(--dark)">문제 수<select id="dailyCount">${countOptions}</select></label>`}<button class="big" data-rev="daily">${!r?'시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button></div>`;
   const vIn=!!(v&&v.items.some((_,i)=>!(i in v.res))&&probs.some(p=>p.id===v.src));
   const a=aiCfg(),hasKey=!!a.keys[a.provider];
   $('#rev').innerHTML=`<div class="head"><h1>복습하기</h1><p class="hint" style="margin-left:auto">연속 ${u.streak.n}일째 복습 중</p></div>
@@ -930,13 +931,16 @@ function revHome(){
 }
 
 /* daily */
-function startReview(){
+function startReview(count){
   const open=shuffle(probs.filter(p=>!p.mastered)),done=shuffle(probs.filter(p=>p.mastered));
-  U().review={date:today(),ids:[...open,...done].slice(0,5).map(p=>p.id),res:{},bonus:false,completed:false};saveUsers();
+  const all=[...open,...done];
+  const n=Math.max(1,Math.min(all.length,Number(count)||Math.min(5,all.length)));
+  U().dailyCount=n;
+  U().review={date:today(),ids:all.slice(0,n).map(p=>p.id),res:{},bonus:false,completed:false};saveUsers();
 }
 function renderDaily(){
   let r=todaySet();const el=$('#rev');
-  if(!r){if(!probs.length){revMode='home';return revHome()}startReview();r=todaySet()}
+  if(!r){if(!probs.length){revMode='home';return revHome()}startReview(U().dailyCount||Math.min(5,probs.length));r=todaySet()}
   const ids=r.ids.filter(id=>probs.some(p=>p.id===id)), curId=ids.find(id=>!(id in r.res));
   const steps=`<div class="steps">${ids.map(id=>`<span class="${id in r.res?(r.res[id]?'o':'x'):id===curId?'c':''}"></span>`).join('')}</div>`;
   if(curId){
@@ -994,7 +998,10 @@ function renderVPick(){
 }
 function pickV(id){vSel=id;$$('[data-vp]').forEach(c=>c.classList.toggle('picked',c.dataset.vp===id));
   const g=$('#vGo');if(g&&!vBusy)g.disabled=false;const m=$('#vMsg');if(m&&!vBusy){m.textContent='';m.style.color=''}}
-$('#rev').addEventListener('change',e=>{if(e.target.id==='vN')vOpt.n=+e.target.value;if(e.target.id==='vD')vOpt.d=e.target.value});
+$('#rev').addEventListener('change',e=>{
+  if(e.target.id==='dailyCount'){U().dailyCount=+e.target.value;saveUsers()}
+  if(e.target.id==='vN')vOpt.n=+e.target.value;if(e.target.id==='vD')vOpt.d=e.target.value
+});
 
 const VSCHEMA={type:'object',additionalProperties:false,required:['problems'],properties:{problems:{type:'array',items:{type:'object',additionalProperties:false,
   required:['question','choices','answer','answerIndex','explanation'],properties:{question:{type:'string'},choices:{type:'array',items:{type:'string'}},answer:{type:'string'},answerIndex:{type:'integer'},explanation:{type:'string'}}}}}};
