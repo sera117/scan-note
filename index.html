@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>오답 스캔노트</title>
-<meta name="claude:search" content="PDF나 사진으로 받은 문제를 스캔해 오답노트로 저장하고 관리하는 학습 앱. 로그인하면 개인 문서함에서 문제를 과목·태그·메모로 정리하고, 정답을 입력하면 자동 채점되며(정답을 모르면 AI 예상 답안), 매일 무작위 3문제를 복습해 포인트를 모아 캐릭터를 꾸민다. 사용자 본인의 Claude·Gemini·GPT API 키로 AI 해설과 유사 변형 문제를 받고 수식을 렌더링한다. 노트 같은 노란 띠와 빨간 펜 색의 단일 HTML 앱.">
+<meta name="claude:search" content="PDF나 사진으로 받은 문제를 스캔해 오답노트로 저장하고 관리하는 학습 앱. 로그인하면 개인 문서함에서 문제를 과목·태그·메모로 정리하고, 정답을 입력하면 자동 채점되며(정답을 모르면 AI 예상 답안), 저장한 오답 전체를 복습하거나 랜덤·직접 선택해 연습한다. 사용자 본인의 Claude·Gemini·GPT API 키로 AI 해설과 유사 변형 문제를 받고 수식을 렌더링한다. 노트 같은 노란 띠와 빨간 펜 색의 단일 HTML 앱.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -249,6 +249,14 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
 .vlist details{border:2px solid var(--line);border-radius:14px;padding:12px 16px}
 .vlist details>*+*{margin-top:12px}
 .vlist summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:10px}
+.practice-subjects{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.practice-subjects button{text-align:left;padding:16px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-weight:700}
+.practice-subjects button:hover{border-color:var(--ink)}
+.practice-subjects small{display:block;color:var(--mute);font-weight:400}
+.practice-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.practice-pick .card{position:relative}
+.practice-pick .card.picked{border-color:#2851a3;box-shadow:0 0 0 3px #2851a3}
+.practice-pick .selected{color:var(--blue);font-weight:700}
 .mk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:Jua,sans-serif;font-weight:400}
 .mk.o{background:var(--blue)}.mk.x{background:var(--red)}
 .clist{margin:0;padding-left:1.6em;display:grid;gap:4px}.clist p{margin:0}.clist li.right{color:var(--blue);font-weight:700}
@@ -279,7 +287,7 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
   <div class="hero">
     <div id="heroChar"></div>
     <h1>오답 스캔노트</h1>
-    <p>PDF로 받은 문제를 스캔해 나만의 오답노트로 정리하고, 매일 3문제씩 다시 풀며 포인트를 모아 캐릭터를 꾸며요.</p>
+    <p>PDF로 받은 문제를 스캔해 나만의 오답노트로 정리하고, 저장한 오답을 다시 풀며 포인트를 모아 캐릭터를 꾸며요.</p>
   </div>
   <div class="side">
     <form id="authForm" autocomplete="on">
@@ -452,6 +460,13 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
 <div class="ovl" id="askDlg" hidden><div class="dlg">
   <p id="askMsg" style="margin:0;font-size:17px"></p>
   <div class="btns"><span class="sp"></span><button class="ghost" id="askNo">취소</button><button class="pri" id="askOk">확인</button></div>
+</div></div>
+
+<div class="ovl" id="practiceDlg" hidden><div class="dlg wide">
+  <h2 id="practiceTitle">문제 선택</h2>
+  <p class="hint" id="practiceHint"></p>
+  <div class="practice-pick" id="practicePick"></div>
+  <div class="btns"><span class="sp"></span><button class="ghost" data-close>취소</button><button class="big" id="practiceStart" disabled>선택한 문제 풀기</button></div>
 </div></div>
 
 <div id="toast" hidden></div>
@@ -668,7 +683,7 @@ function renderNotes(){
   $('#subTools').hidden=!curSub;
   const f=curSub, base=probs.filter(p=>!f||p.subject===f);
   const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
-  const r=U().review, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / 3';
+  const r=todaySet(), rd=r?Object.keys(r.res).length+' / '+r.ids.length:`0 / ${probs.length}`;
   $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
     .map(([n,l,h])=>`<div class="${h?'hot':''}"><b>${n}</b><span>${l}</span></div>`).join('');
   $('#grid').innerHTML=list.map(p=>{const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
@@ -821,25 +836,36 @@ $('#saveForm').addEventListener('submit',e=>{e.preventDefault();doSave(false)});
 $('#saveMore').onclick=()=>doSave(true);
 
 /* ---------- review ---------- */
-const PT={ok:20,no:5,bonus:30,vok:1,vno:0};
-let revMode='home';
+const PT={ok:20,no:5,vok:1,vno:0};
+let revMode='home',practiceSelected=new Set();
 function award(n,msg){U().points+=n;saveUsers();header();toast(`+${n}P ${msg}`)}
-function todaySet(){const r=U().review;return r&&r.date===today()?r:null}
+function todaySet(){
+  const r=U().review;if(!r||r.date!==today())return null;
+  r.res||={};
+  const saved=new Set(probs.map(p=>p.id)),ids=[...new Set(r.ids.filter(id=>saved.has(id)))];
+  ids.push(...shuffle(probs.filter(p=>!ids.includes(p.id))).map(p=>p.id));
+  if(ids.length!==r.ids.length||r.ids.some((id,i)=>id!==ids[i])){
+    r.ids=ids;for(const id of Object.keys(r.res))if(!saved.has(id))delete r.res[id];saveUsers();
+  }
+  return r;
+}
 const backBtn='<button class="ghost back" data-rev="home">← 복습 홈</button>';
-function renderReview(){({home:revHome,daily:renderDaily,vpick:renderVPick,vsolve:renderVSolve})[revMode]()}
+function renderReview(){({home:revHome,daily:renderDaily,practice:renderPractice,practiceRandom:renderPracticeRandom,practiceChoose:renderPracticeChoose,practiceSolve:renderPracticeSolve,vpick:renderVPick,vsolve:renderVSolve})[revMode]()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
 
 function revHome(){
-  const u=U(),r=todaySet(),n=Math.min(3,probs.length),v=u.variant;
+  const u=U(),r=todaySet(),n=probs.length,v=u.variant;
   const ids=r?r.ids.filter(id=>probs.some(p=>p.id===id)):[],done=r?ids.filter(id=>id in r.res).length:0;
-  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?`오답노트에서 무작위로 고른 ${n}문제가 기다리고 있어요.`:done<ids.length?`${ids.length}문제 중 ${done}문제를 풀었어요.`:`오늘 ${ids.length}문제를 모두 풀었어요. 내일 새 문제가 준비돼요.`;
-  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<button class="big" data-rev="daily">${!r?'시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button>`;
+  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?`저장한 오답 ${n}문제를 복습할 수 있어요.`:done<ids.length?`${ids.length}문제 중 ${done}문제를 풀었어요.`:`오늘 저장한 오답 ${ids.length}문제를 모두 풀었어요.`;
+  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<button class="big" data-rev="daily">${!r?'복습 시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button>`;
   const vIn=!!(v&&v.items.some((_,i)=>!(i in v.res))&&probs.some(p=>p.id===v.src));
   const a=aiCfg(),hasKey=!!a.keys[a.provider];
   $('#rev').innerHTML=`<div class="head"><h1>복습하기</h1><p class="hint" style="margin-left:auto">연속 ${u.streak.n}일째 복습 중</p></div>
   <div class="modes">
     <section class="mode daily"><h2>오늘의 복습</h2><p>${dState}</p>
-      <ol><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li><li>하루 문제를 다 풀면<b>+${PT.bonus}P</b></li></ol>${dBtn}</section>
+      <ol><li>복습 문제<b>${n}개</b></li><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li></ol>${dBtn}</section>
+    <section class="mode daily"><h2>원하는 문제 연습</h2><p>랜덤으로 풀거나 과목 파일을 열어 문제를 직접 골라 풀어요.</p>
+      <div class="btns"><button class="big" data-rev="practiceRandom">랜덤 문제 풀기</button><button class="big dk" data-rev="practiceChoose">원하는 문제 풀기</button></div></section>
     <section class="mode var"><h2>유사 변형 문제</h2><p>AI가 내 오답과 같은 유형의 새 문제를 만들어 줘요. 횟수 제한 없이 풀 수 있어요.</p>
       <ol><li>맞히면<b>+${PT.vok}P</b></li><li>틀리면<b>0P</b></li></ol>
       ${probs.length?`<div class="btns">${vIn?'<button class="big" data-rev="vsolve">이어서 풀기</button>':''}<button class="big ${vIn?'line':''}" data-rev="vpick">${vIn?'새로 만들기':'문제 고르기'}</button></div>`:''}
@@ -850,7 +876,7 @@ function revHome(){
 /* daily */
 function startReview(){
   const open=shuffle(probs.filter(p=>!p.mastered)),done=shuffle(probs.filter(p=>p.mastered));
-  U().review={date:today(),ids:[...open,...done].slice(0,3).map(p=>p.id),res:{},bonus:false};saveUsers();
+  U().review={date:today(),ids:[...open,...done].map(p=>p.id),res:{}};saveUsers();
 }
 function renderDaily(){
   let r=todaySet();const el=$('#rev');
@@ -870,10 +896,10 @@ function renderDaily(){
     G={p,key:p.key,subject:p.subject,record:ok=>judge(p,ok,false)};
     typeset(el);
   }else{
-    const ok=ids.filter(id=>r.res[id]).length, earned=ok*PT.ok+(ids.length-ok)*PT.no+(r.bonus?PT.bonus:0);
+    const ok=ids.filter(id=>r.res[id]).length, earned=ok*PT.ok+(ids.length-ok)*PT.no;
     el.innerHTML=`${backBtn}${steps}<div class="sum"><div class="revintro"><div><h1>오늘 복습 끝!</h1>
-      <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 오늘 ${earned}P를 모았고, 연속 ${U().streak.n}일째예요. 내일 새로운 문제가 준비돼요.</p>
-      <div class="btns"><button class="big" data-rev="vpick">유사 변형 문제 풀기</button><button class="big dk" data-go="char">캐릭터 꾸미기</button></div></div><div>${charSVG(U().eq)}</div></div>
+      <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 오늘 복습으로 ${earned}P를 모았고, 연속 ${U().streak.n}일째예요.</p>
+      <div class="btns"><button class="big" data-again>다시 복습하기</button><button class="big" data-rev="vpick">유사 변형 문제 풀기</button><button class="big dk" data-go="char">캐릭터 꾸미기</button></div></div><div>${charSVG(U().eq)}</div></div>
       <div class="res">${ids.map(id=>{const p=probs.find(x=>x.id===id);return `<div><img src="${url(p)}" alt=""><span class="${r.res[id]?'o':'x'}">${r.res[id]?'O':'X'}</span></div>`}).join('')}</div></div>`;
   }
 }
@@ -882,13 +908,94 @@ async function judge(p,ok,rerender=true){
   p.reviews.push({d:today(),ok});await P.put(p);
   r.res[p.id]=ok;saveUsers();award(ok?PT.ok:PT.no,ok?'정답!':'다음엔 맞힐 거예요');
   const ids=r.ids.filter(id=>probs.some(x=>x.id===id));
-  if(ids.every(id=>id in r.res)&&!r.bonus){
-    r.bonus=true;const s=u.streak;
+  if(ids.length&&ids.every(id=>id in r.res)){
+    const s=u.streak;
     if(s.last!==today()){s.n=s.last===yesterday()?s.n+1:1;s.last=today()}
-    saveUsers();setTimeout(()=>award(PT.bonus,'오늘 복습 완료 보너스'),900);
+    saveUsers();
   }
   if(rerender){renderReview();scrollTo(0,0)}
 }
+
+/* additional practice */
+function renderPractice(mode='all'){
+  if(!probs.length){revMode='home';return revHome()}
+  const n=Math.min(3,probs.length),subs=subjects();
+  const random=`<section class="mode daily"><h2>랜덤 문제 풀기</h2><p>문제 수를 정하면 오답노트에서 무작위로 골라요.</p>
+        <label>문제 수<select id="practiceCount">${Array.from({length:probs.length},(_,i)=>i+1).map(x=>`<option value="${x}" ${x===n?'selected':''}>${x}문제</option>`).join('')}</select></label>
+        <button class="big" id="startRandom">랜덤 문제 풀기</button></section>`;
+  const choose=`<section class="mode daily"><h2>원하는 문제 풀기</h2><p>과목 파일을 고르면 그 과목의 문제를 선택할 수 있어요.</p>
+        <div class="practice-subjects">${subs.map(s=>`<button data-practice-sub="${esc(s)}">${esc(s)}<small>${probs.filter(p=>p.subject===s).length}문제 · 파일 열기</small></button>`).join('')||'<p class="hint">만들어 둔 과목 파일이 없어요.</p>'}</div></section>`;
+  $('#rev').innerHTML=`${backBtn}<div class="head"><h1>문제 풀기</h1></div>
+    <div class="modes">${mode==='random'?random:mode==='choose'?choose:random+choose}</div>`;
+}
+const renderPracticeRandom=()=>renderPractice('random');
+const renderPracticeChoose=()=>renderPractice('choose');
+function openPracticePicker(subject){
+  practiceSelected=new Set();
+  const list=probs.filter(p=>p.subject===subject);
+  $('#practiceTitle').textContent=`${subject} 문제 선택`;
+  $('#practiceHint').textContent='풀고 싶은 문제를 선택해 주세요.';
+  $('#practicePick').innerHTML=list.map(p=>`<button class="card" data-practice-id="${esc(p.id)}" aria-pressed="false">
+    <span class="thumb"><img src="${url(p)}" alt="" loading="lazy"></span>
+    <span class="meta"><span class="memo">${esc(p.memo||'메모 없음')}</span><span class="selected">선택하기</span></span></button>`).join('')||'<p class="hint">이 과목에는 저장된 문제가 없어요.</p>';
+  $('#practiceStart').disabled=true;openD('#practiceDlg');
+}
+function renderPracticePicker(){
+  $('#practicePick').querySelectorAll('[data-practice-id]').forEach(c=>{
+    const selected=practiceSelected.has(c.dataset.practiceId);
+    c.classList.toggle('picked',selected);c.setAttribute('aria-pressed',String(selected));
+    c.querySelector('.selected').textContent=selected?'선택됨':'선택하기';
+  });
+  $('#practiceStart').disabled=!practiceSelected.size;
+}
+function startPractice(ids){
+  const valid=[...new Set(ids)].filter(id=>probs.some(p=>p.id===id));
+  if(!valid.length)return toast('풀 문제를 하나 이상 선택해 주세요.');
+  U().practice={ids:valid,res:{}};saveUsers();closeD('#practiceDlg');revMode='practiceSolve';renderReview();scrollTo(0,0);
+}
+function renderPracticeSolve(){
+  const r=U().practice;if(!r){revMode='practice';return renderPractice()}
+  r.ids=r.ids.filter(id=>probs.some(p=>p.id===id));r.res||={};
+  const ids=r.ids,curId=ids.find(id=>!(id in r.res)),el=$('#rev');
+  if(curId){
+    const p=probs.find(x=>x.id===curId),i=ids.indexOf(curId);
+    el.innerHTML=`${backBtn}<div class="steps">${ids.map(id=>`<span class="${id in r.res?(r.res[id]?'o':'x'):id===curId?'c':''}"></span>`).join('')}</div>
+      <div class="revq"><div class="imgwrap"><img src="${url(p)}" alt="연습 문제"></div>
+      <div class="revside"><p class="hint">${i+1} / ${ids.length}번째 문제</p><h2>${esc(p.subject||'미분류')}</h2>
+      ${p.tags?`<p class="hint" style="color:var(--blue)">${esc(p.tags)}</p>`:''}
+      <p class="hint">종이에 다시 풀어 본 뒤 답을 입력하면 자동으로 채점돼요.</p>
+      <div id="gradeArea" class="${p.key?'':'nokey'}">${p.key?gradeInputHTML(p.keyType==='choice',choiceN(p.key)):noKeyHTML()}</div>
+      <div id="after" hidden><p class="vres" id="resMsg"></p><p class="hint" id="resWhy"></p>${keyBox(p)}
+        <button class="pri" data-next>${i===ids.length-1?'결과 보기':'다음 문제'}</button>${aiHTML(p)}</div></div></div>`;
+    G={p,key:p.key,subject:p.subject,record:ok=>judgePractice(p,ok)};typeset(el);
+    saveUsers();
+  }else{
+    const ok=ids.filter(id=>r.res[id]).length,earned=ok*PT.ok+(ids.length-ok)*PT.no;
+    el.innerHTML=`${backBtn}<div class="sum"><div class="revintro"><div><h1>연습 끝!</h1>
+      <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 이번 연습으로 ${earned}P를 모았어요.</p>
+      <div class="btns"><button class="big" data-rev="practice">다른 문제 풀기</button><button class="big dk" data-rev="home">복습 홈</button></div></div><div>${charSVG(U().eq)}</div></div>
+      <div class="res">${ids.map(id=>{const p=probs.find(x=>x.id===id);return p?`<div><img src="${url(p)}" alt=""><span class="${r.res[id]?'o':'x'}">${r.res[id]?'O':'X'}</span></div>`:''}).join('')}</div></div>`;
+  }
+}
+async function judgePractice(p,ok){
+  const r=U().practice;if(!r||p.id in r.res)return;
+  p.reviews.push({d:today(),ok});await P.put(p);r.res[p.id]=ok;saveUsers();award(ok?PT.ok:PT.no,ok?'정답!':'다음엔 맞힐 거예요');
+}
+$('#practicePick').addEventListener('click',e=>{
+  const c=e.target.closest('[data-practice-id]');if(!c)return;
+  const id=c.dataset.practiceId;if(practiceSelected.has(id))practiceSelected.delete(id);else practiceSelected.add(id);
+  renderPracticePicker();
+});
+$('#practiceStart').onclick=()=>startPractice([...practiceSelected]);
+$('#rev').addEventListener('click',e=>{
+  const sub=e.target.closest('[data-practice-sub]');if(sub){openPracticePicker(sub.dataset.practiceSub);return}
+  if(e.target.closest('#startRandom')){const count=+$('#practiceCount').value;startPractice(shuffle(probs).slice(0,count).map(p=>p.id));return}
+});
+document.addEventListener('click',e=>{
+  const again=e.target.closest('[data-again]');if(!again)return;
+  const r=todaySet();if(!r)return;
+  r.res={};saveUsers();revMode='daily';renderReview();scrollTo(0,0);
+});
 
 /* variants: pick */
 let vSel=null,vSub='',vBusy=false;const vOpt={n:3,d:'원본과 비슷하게'};
@@ -1294,7 +1401,7 @@ $('#rev').addEventListener('click',async e=>{
   if(t.closest('[data-selfj]')&&G?.p){const ga=$('#gradeArea');
     ga.innerHTML=keyBox(G.p)+`<p class="hint" style="margin:14px 0 8px">맞혔나요?</p><div class="judge"><button class="y" data-self="1">맞혔어요 +${PT.ok}</button><button class="n" data-self="0">또 틀렸어요 +${PT.no}</button></div>`;
     typeset(ga);return}
-  const sj=t.closest('[data-self]');if(sj&&G?.p){judge(G.p,sj.dataset.self==='1',true);return}
+  const sj=t.closest('[data-self]');if(sj&&G?.p){await G.record(sj.dataset.self==='1');renderReview();scrollTo(0,0);return}
   const ek=t.closest('[data-estk]');
   if(ek&&G?.p){const m=$('#estMsg');ek.disabled=true;m.style.color='';m.textContent='AI가 문제를 풀고 있어요… 1~2분 걸릴 수 있어요.';
     try{await fillKey(G.p);toast('AI 예상 답안을 등록했어요');renderReview()}
