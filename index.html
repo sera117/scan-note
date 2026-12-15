@@ -729,7 +729,7 @@ async function clearExpiredTodayWrong(){
 }
 function scheduleTodayWrongReset(){
   clearTimeout(todayWrongResetTimer);
-  const next=new Date();next.setHours(24,0,0,20);
+  const next=new Date();next.setHours(24,0,0,0);
   todayWrongResetTimer=setTimeout(async()=>{
     try{
       await clearExpiredTodayWrong();
@@ -739,6 +739,15 @@ function scheduleTodayWrongReset(){
     scheduleTodayWrongReset();
   },Math.max(1,next-Date.now()));
 }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){
+    clearExpiredTodayWrong().then(()=>{
+      if(view==='notes')renderNotes();
+      if(view==='review')renderReview();
+      scheduleTodayWrongReset();
+    }).catch(error=>console.error(error));
+  }
+});
 let curSub='';
 let subCb=null;
 let subOld=null;
@@ -1530,6 +1539,8 @@ async function finish(ok,why){
     const challenge=!ok&&!g.retryAttempt,after=$('#after');
     after.innerHTML=challenge
       ?'<p class="vres x">틀렸어요. 정답은 아직 공개하지 않을게요.</p><p class="hint">한 번 더 풀어 보세요.</p><button class="big" data-retry>다시 도전!</button>'
+      :g.retryAttempt&&!ok
+      ?`<p class="vres x">아쉽게 또 틀렸어요.</p><p class="hint">이 문제는 [오늘 틀린 문제]에 담아뒀어요. 오늘 안에 다시 볼 수 있고, 내일이 되면 비워져요.</p>${keyBox(g.p)}<button class="pri" data-next>${g.nextText||'다음 문제'}</button>${aiHTML(g.p)}`
       :`<p class="vres ${ok?'o':'x'}">${ok?'정답이에요!':'아쉬워요, 오답이에요.'}</p><p class="hint" id="resultWhy"></p>${keyBox(g.p)}<button class="pri" data-next>${g.nextText||'다음 문제'}</button>${aiHTML(g.p)}`;
     if(!challenge)$('#resultWhy').textContent=why||'';
     typeset(after);
