@@ -854,18 +854,17 @@ function renderReview(){({home:revHome,daily:renderDaily,practice:renderPractice
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
 
 function revHome(){
-  const u=U(),r=todaySet(),n=probs.length,v=u.variant;
+  const u=U(),r=todaySet(),v=u.variant;
   const ids=r?r.ids.filter(id=>probs.some(p=>p.id===id)):[],done=r?ids.filter(id=>id in r.res).length:0;
-  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?`저장한 오답 ${n}문제를 복습할 수 있어요.`:done<ids.length?`${ids.length}문제 중 ${done}문제를 풀었어요.`:`오늘 저장한 오답 ${ids.length}문제를 모두 풀었어요.`;
-  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':`<button class="big" data-rev="daily">${!r?'복습 시작하기':done<ids.length?'이어서 풀기':'결과 보기'}</button>`;
+  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?'저장한 오답을 복습할 수 있어요.':done<ids.length?'복습을 진행 중이에요.':'오늘 복습을 모두 완료했어요.';
+  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':!r?'<button class="big" data-rev="daily">복습 시작하기</button>':done>=ids.length?'<button class="big" data-rev="daily">결과 보기</button>':'';
+  const practiceBtns=probs.length?'<div class="btns"><button class="big dk" data-rev="practiceRandom">랜덤 문제 풀기</button><button class="big dk" data-rev="practiceChoose">원하는 문제 풀기</button></div>':'';
   const vIn=!!(v&&v.items.some((_,i)=>!(i in v.res))&&probs.some(p=>p.id===v.src));
   const a=aiCfg(),hasKey=!!a.keys[a.provider];
   $('#rev').innerHTML=`<div class="head"><h1>복습하기</h1><p class="hint" style="margin-left:auto">연속 ${u.streak.n}일째 복습 중</p></div>
   <div class="modes">
     <section class="mode daily"><h2>오늘의 복습</h2><p>${dState}</p>
-      <ol><li>복습 문제<b>${n}개</b></li><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li></ol>${dBtn}</section>
-    <section class="mode daily"><h2>원하는 문제 연습</h2><p>랜덤으로 풀거나 과목 파일을 열어 문제를 직접 골라 풀어요.</p>
-      <div class="btns"><button class="big" data-rev="practiceRandom">랜덤 문제 풀기</button><button class="big dk" data-rev="practiceChoose">원하는 문제 풀기</button></div></section>
+      <ol><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li></ol>${dBtn}${practiceBtns}</section>
     <section class="mode var"><h2>유사 변형 문제</h2><p>AI가 내 오답과 같은 유형의 새 문제를 만들어 줘요. 횟수 제한 없이 풀 수 있어요.</p>
       <ol><li>맞히면<b>+${PT.vok}P</b></li><li>틀리면<b>0P</b></li></ol>
       ${probs.length?`<div class="btns">${vIn?'<button class="big" data-rev="vsolve">이어서 풀기</button>':''}<button class="big ${vIn?'line':''}" data-rev="vpick">${vIn?'새로 만들기':'문제 고르기'}</button></div>`:''}
