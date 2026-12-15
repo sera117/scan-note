@@ -68,7 +68,9 @@ nav button[aria-current=true]{background:var(--dark);color:var(--yel)}
 
 main{max-width:1240px;margin:auto;padding:24px 16px 64px}
 .head{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:18px}
+.head-title{display:grid;gap:6px}
 .head h1{font-size:clamp(30px,5vw,42px)}
+.course-note{font-size:12px;color:var(--mute);margin:0}
 .head .tools{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .head .tools input{width:auto;flex:1 1 200px}.head .tools select{width:auto}
 
@@ -334,7 +336,7 @@ main{max-width:1240px;margin:auto;padding:24px 16px 64px}
   <main>
     <section id="v-notes" class="view">
       <div class="head">
-        <h1>내 오답노트</h1>
+        <div class="head-title"><h1 id="notesTitle">내 오답노트</h1><p id="todayWrongNote" class="course-note" hidden></p></div>
         <div class="tools">
           <input type="search" id="q" placeholder="과목·태그·메모 검색" aria-label="검색">
           <select id="fSt" aria-label="상태"><option value="">전체</option><option value="open">복습 중</option><option value="done">완료</option></select>
@@ -511,6 +513,7 @@ const today=()=>fmt(new Date());
 const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return fmt(d)};
 const fmtDate=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일'};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const TODAY_WRONG_SUBJECT='오늘 틀린 문제';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- storage ---------- */
@@ -668,17 +671,19 @@ async function login(id){
   }
   u.owned=[...new Set([...(u.owned||[]),DEF.species,DEF.bg])];u.nick=u.nick||id;
   if(!u.subjects){
-    u.subjects=[...new Set(probs.map(p=>p.subject).filter(Boolean))];
+    u.subjects=[...new Set(probs.map(p=>p.subject).filter(s=>s&&s!==TODAY_WRONG_SUBJECT))];
     const none=probs.filter(p=>!p.subject);
     if(none.length){u.subjects.push('미분류');for(const p of none){p.subject='미분류';await P.put(p)}}
-    saveUsers();
   }
+  u.subjects=[...new Set([...(u.subjects||[]),TODAY_WRONG_SUBJECT])];
+  await clearExpiredTodayWrong();
   saveUsers();
+  scheduleTodayWrongReset();
   header();curSub='';
-  if(!u.subjects.length){go('notes');await addSubject(true)}
+  if(!subjects().some(s=>s!==TODAY_WRONG_SUBJECT)){go('notes');await addSubject(true)}
   go('notes');
 }
-$('#logout').onclick=()=>{me=null;LS.set('odap.session',null);probs=[];tray.forEach(t=>URL.revokeObjectURL(t.url));tray=[];renderTray();
+$('#logout').onclick=()=>{clearTimeout(todayWrongResetTimer);me=null;LS.set('odap.session',null);probs=[];tray.forEach(t=>URL.revokeObjectURL(t.url));tray=[];renderTray();
   urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();$('#grid').innerHTML='';$('#subTabs').innerHTML='';$('#rev').innerHTML='';$('#main').hidden=true;$('#auth').hidden=false;setMode('login')};
 
 function header(){const u=U();$('#nick').textContent=u.nick;$('#pts').textContent=u.points;$('#miniChar').innerHTML=charSVG(u.eq)}
@@ -715,7 +720,25 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
 
 /* ---------- notes ---------- */
 const subjects=()=>U().subjects;
-const subOpts=(sel,extra)=>[...subjects(),...(extra&&!subjects().includes(extra)?[extra]:[])].map(s=>`<option value="${esc(s)}" ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
+const subOpts=(sel,extra)=>[...subjects().filter(s=>s!==TODAY_WRONG_SUBJECT),...(extra===TODAY_WRONG_SUBJECT?[extra]:extra&&!subjects().includes(extra)?[extra]:[])].map(s=>`<option value="${esc(s)}" ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
+let todayWrongResetTimer=null;
+async function clearExpiredTodayWrong(){
+  const expired=probs.filter(p=>p.todayWrongDate&&p.todayWrongDate!==today());
+  for(const p of expired){await P.del(p.id);if(urls.has(p.id)){URL.revokeObjectURL(urls.get(p.id));urls.delete(p.id)}}
+  if(expired.length)probs=probs.filter(p=>!expired.includes(p));
+}
+function scheduleTodayWrongReset(){
+  clearTimeout(todayWrongResetTimer);
+  const next=new Date();next.setHours(24,0,0,20);
+  todayWrongResetTimer=setTimeout(async()=>{
+    try{
+      await clearExpiredTodayWrong();
+      if(view==='notes')renderNotes();
+      if(view==='review')renderReview();
+    }catch(error){console.error(error);toast('오늘 틀린 문제를 초기화하지 못했어요')}
+    scheduleTodayWrongReset();
+  },Math.max(1,next-Date.now()));
+}
 let curSub='';
 let subCb=null;
 let subOld=null;
@@ -738,7 +761,7 @@ $('#subForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('
     }
   }else{subjects().push(n);saveUsers();toast(`'${n}' 과목을 만들었어요`)}
   closeD('#subDlg');const r=subCb;subCb=null;r&&r(n)});
-$('#subTools').addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b||!curSub)return;const s=curSub;
+$('#subTools').addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b||!curSub)return;if(curSub===TODAY_WRONG_SUBJECT)return;const s=curSub;
   if(b.dataset.st==='ren'){if(await subDialog(false,s))renderNotes();return}
   const del=probs.filter(p=>p.subject===s);
   if(!await ask(del.length?`'${s}' 과목과 이 과목의 문제 ${del.length}개를 모두 삭제할까요? 되돌릴 수 없어요.`:`'${s}' 과목을 삭제할까요?`,'삭제'))return;
@@ -757,8 +780,12 @@ function renderNotes(){
   $('#subTabs').innerHTML=`<button data-s="" aria-pressed="${!curSub}">전체<small>${probs.length}</small></button>`
     +subs.map(s=>`<button data-s="${esc(s)}" aria-pressed="${s===curSub}">${esc(s)}<small>${cnt(s)}</small></button>`).join('')
     +'<button class="add" data-add-sub>+ 과목 추가</button>';
-  $('#subTools').hidden=!curSub;
+  $('#subTools').hidden=!curSub||curSub===TODAY_WRONG_SUBJECT;
   const f=curSub, base=probs.filter(p=>!f||p.subject===f);
+  $('#notesTitle').textContent=f||'내 오답노트';
+  const note=$('#todayWrongNote');
+  note.hidden=f!==TODAY_WRONG_SUBJECT;
+  if(!note.hidden)note.textContent='오늘 두 번 넘게 틀린 문제 모음이에요. 다시 한 번 확인해 보세요. 내일이면 리셋돼요.';
   const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
   const r=todaySet(), rd=r?Object.keys(r.res).length+' / '+r.ids.length:`0 / ${probs.length}`;
   $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
@@ -860,7 +887,7 @@ drop.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
 let upSub='';
 $('#upSub').addEventListener('change',e=>{upSub=e.target.value});
 function renderTray(){
-  if(me){if(!subjects().includes(upSub))upSub=curSub||subjects()[0]||'';$('#upSub').innerHTML=subOpts(upSub)}
+  if(me){const available=subjects().filter(s=>s!==TODAY_WRONG_SUBJECT);if(!available.includes(upSub))upSub=available.includes(curSub)?curSub:available[0]||'';$('#upSub').innerHTML=subOpts(upSub)}
   $('#trayWrap').hidden=!tray.length;$('#trayN').textContent=tray.length+'장';
   $('#tray').innerHTML=tray.map(t=>`<div class="page" data-k="${t.key}"><img src="${t.url}" alt="${esc(t.name)} ${t.page}쪽" data-a="crop">
     <div class="pi"><small>${esc(t.name)} · ${t.page}쪽 ${t.saved?`<span class="saved">· ${t.saved}문제 저장됨</span>`:''}</small>
@@ -913,14 +940,14 @@ $('#saveForm').addEventListener('submit',e=>{e.preventDefault();doSave(false)});
 $('#saveMore').onclick=()=>doSave(true);
 
 /* ---------- review ---------- */
-const PT={ok:10,no:5,vok:1,vno:0};
+const PT={ok:10,retry:5,vok:1,vno:0};
 let revMode='home',practiceSelected=new Set();
 function award(n,msg){U().points+=n;saveUsers();header();toast(`+${n}P ${msg}`)}
 function todaySet(){
   const r=U().review;if(!r||r.date!==today())return null;
-  r.res||={};
-  const saved=new Set(probs.map(p=>p.id)),ids=[...new Set(r.ids.filter(id=>saved.has(id)))];
-  ids.push(...shuffle(probs.filter(p=>!ids.includes(p.id))).map(p=>p.id));
+  r.res||={};r.retry||={};
+  const saved=new Set(probs.filter(p=>!p.todayWrongDate).map(p=>p.id)),ids=[...new Set(r.ids.filter(id=>saved.has(id)))];
+  ids.push(...shuffle(probs.filter(p=>!ids.includes(p.id)&&!p.todayWrongDate)).map(p=>p.id));
   if(ids.length!==r.ids.length||r.ids.some((id,i)=>id!==ids[i])){
     r.ids=ids;for(const id of Object.keys(r.res))if(!saved.has(id))delete r.res[id];saveUsers();
   }
@@ -931,16 +958,16 @@ function renderReview(){({home:revHome,daily:renderDaily,practice:renderPractice
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rev]');if(!b)return;if(b.dataset.rev==='practice')practiceSelected=new Set();revMode=b.dataset.rev;renderReview();scrollTo(0,0)});
 
 function revHome(){
-  const u=U(),r=todaySet(),v=u.variant;
+  const u=U(),r=todaySet(),v=u.variant,hasReviewProblems=probs.some(p=>!p.todayWrongDate);
   const ids=r?r.ids.filter(id=>probs.some(p=>p.id===id)):[],done=r?ids.filter(id=>id in r.res).length:0;
-  const dState=!probs.length?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?'저장한 오답을 복습할 수 있어요.':done<ids.length?'복습을 진행 중이에요.':'오늘 복습을 모두 완료했어요.';
-  const dBtn=!probs.length?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':!r?'<button class="big" data-rev="practice">복습 시작하기</button>':done>=ids.length?'<button class="big" data-rev="daily">결과 보기</button>':'';
+  const dState=!hasReviewProblems?'오답노트에 문제를 저장하면 시작할 수 있어요.':!r?'저장한 오답을 복습할 수 있어요.':done<ids.length?'복습을 진행 중이에요.':'오늘 복습을 모두 완료했어요.';
+  const dBtn=!hasReviewProblems?'<button class="big" data-go="scan">문제 스캔하러 가기</button>':!r?'<button class="big" data-rev="practice">복습 시작하기</button>':done>=ids.length?'<button class="big" data-rev="daily">결과 보기</button>':'';
   const vIn=!!(v&&v.items.some((_,i)=>!(i in v.res))&&probs.some(p=>p.id===v.src));
   const a=aiCfg(),hasKey=!!a.keys[a.provider];
   $('#rev').innerHTML=`<div class="head"><h1>복습하기</h1><p class="hint" style="margin-left:auto">연속 ${u.streak.n}일째 복습 중</p></div>
   <div class="modes">
     <section class="mode daily"><h2>오늘의 복습</h2><p>${dState}</p>
-      <ol><li>맞히면<b>+${PT.ok}P</b></li><li>틀려도 다시 풀면<b>+${PT.no}P</b></li></ol>${dBtn}</section>
+      <ol><li>맞히면<b>+${PT.ok}P</b></li><li>재도전에서 맞히면<b>+${PT.retry}P</b></li></ol>${dBtn}</section>
     <section class="mode var"><h2>유사 변형 문제</h2><p>AI가 내 오답과 같은 유형의 새 문제를 만들어 줘요. 횟수 제한 없이 풀 수 있어요.</p>
       <ol><li>맞히면<b>+${PT.vok}P</b></li><li>틀리면<b>0P</b></li></ol>
       ${probs.length?`<div class="btns">${vIn?'<button class="big" data-rev="vsolve">이어서 풀기</button>':''}<button class="big ${vIn?'line':''}" data-rev="vpick">${vIn?'새로 만들기':'문제 고르기'}</button></div>`:''}
@@ -950,38 +977,53 @@ function revHome(){
 
 /* daily */
 function startReview(count){
-  const open=shuffle(probs.filter(p=>!p.mastered)),done=shuffle(probs.filter(p=>p.mastered));
+  const saved=probs.filter(p=>!p.todayWrongDate),open=shuffle(saved.filter(p=>!p.mastered)),done=shuffle(saved.filter(p=>p.mastered));
   U().review={date:today(),ids:[...open,...done].map(p=>p.id),res:{}};saveUsers();
 }
 function renderDaily(){
   let r=todaySet();const el=$('#rev');
-  if(!r){if(!probs.length){revMode='home';return revHome()}startReview(U().dailyCount||Math.min(5,probs.length));r=todaySet()}
+  if(!r){if(!probs.some(p=>!p.todayWrongDate)){revMode='home';return revHome()}startReview(U().dailyCount||Math.min(5,probs.length));r=todaySet()}
   const ids=r.ids.filter(id=>probs.some(p=>p.id===id)), curId=ids.find(id=>!(id in r.res));
   const steps=`<div class="steps">${ids.map(id=>`<span class="${id in r.res?(r.res[id]?'o':'x'):id===curId?'c':''}"></span>`).join('')}</div>`;
   if(curId){
     const p=probs.find(x=>x.id===curId), i=ids.indexOf(curId);
+    const retryAttempt=!!r.retry[p.id];
     el.innerHTML=`${backBtn}${steps}<div class="revq"><div class="imgwrap"><img src="${url(p)}" alt="복습 문제"></div>
       <div class="revside"><p class="hint">${i+1} / ${ids.length}번째 문제</p><h2>${esc(p.subject||'미분류')}</h2>
       ${p.tags?`<p class="hint" style="color:var(--blue)">${esc(p.tags)}</p>`:''}
+      ${retryAttempt?'<p class="hint">다시 도전이에요. 이번에는 맞혀 보세요!</p>':''}
       <p class="hint">종이에 다시 풀어 본 뒤 답을 입력하면 자동으로 채점돼요.</p>
       <div id="gradeArea" class="${p.key?'':'nokey'}">${p.key?gradeInputHTML(p.keyType==='choice',choiceN(p.key)):noKeyHTML()}</div>
-      <div id="after" hidden><p class="vres" id="resMsg"></p><p class="hint" id="resWhy"></p>${keyBox(p)}
-        <button class="pri" data-next>${i===ids.length-1?'결과 보기':'다음 문제'}</button>
-        ${aiHTML(p)}</div></div></div>`;
-    G={p,key:p.key,subject:p.subject,record:ok=>judge(p,ok,false)};
+      <div id="after" hidden></div></div></div>`;
+    G={p,key:p.key,subject:p.subject,retryable:true,retryAttempt,nextText:i===ids.length-1?'결과 보기':'다음 문제',record:(ok,retry)=>judge(p,ok,false,retry)};
     typeset(el);
   }else{
-    const ok=ids.filter(id=>r.res[id]).length, earned=ok*PT.ok+(ids.length-ok)*PT.no;
+    const ok=ids.filter(id=>r.res[id]).length, earned=r.earned??ok*PT.ok;
     el.innerHTML=`${backBtn}${steps}<div class="sum"><div class="revintro"><div><h1>오늘 복습 끝!</h1>
       <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 오늘 복습으로 ${earned}P를 모았고, 연속 ${U().streak.n}일째예요.</p>
       <div class="btns"><button class="big" data-again>다시 복습하기</button><button class="big" data-rev="vpick">유사 변형 문제 풀기</button><button class="big dk" data-go="char">캐릭터 꾸미기</button></div></div><div>${charSVG(U().eq)}</div></div>
       <div class="res">${ids.map(id=>{const p=probs.find(x=>x.id===id);return `<div><img src="${url(p)}" alt=""><span class="${r.res[id]?'o':'x'}">${r.res[id]?'O':'X'}</span></div>`}).join('')}</div></div>`;
   }
 }
-async function judge(p,ok,rerender=true){
+async function saveTodayWrongCopy(p){
+  const sourceId=p.todayWrongSourceId||p.id,date=today();
+  if(probs.some(x=>x.todayWrongDate===date&&x.todayWrongSourceId===sourceId))return;
+  const copy={id:uid(),user:me,blob:p.blob,subject:TODAY_WRONG_SUBJECT,tags:p.tags||'',memo:p.memo||'',
+    answer:p.answer||'',key:p.key||'',keyType:p.keyType||'short',keySrc:p.keySrc||'',
+    source:p.source||p.subject||'오답노트 문제',created:Date.now(),reviews:[],mastered:false,
+    todayWrongDate:date,todayWrongSourceId:sourceId};
+  await P.put(copy);probs.push(copy);
+  if(view==='notes'&&curSub===TODAY_WRONG_SUBJECT)renderNotes();
+}
+async function judge(p,ok,rerender=true,retryAttempt=false){
   const u=U(),r=todaySet();if(!r||p.id in r.res)return;
   p.reviews.push({d:today(),ok});await P.put(p);
-  r.res[p.id]=ok;saveUsers();award(ok?PT.ok:PT.no,ok?'정답!':'다음엔 맞힐 거예요');
+  if(!ok&&!retryAttempt){r.retry[p.id]=true;saveUsers();return}
+  if(!ok)await saveTodayWrongCopy(p);
+  delete r.retry[p.id];r.res[p.id]=ok;
+  const earned=ok?(retryAttempt?PT.retry:PT.ok):0;
+  r.earned=(r.earned||0)+earned;saveUsers();
+  if(earned)award(earned,retryAttempt?'재도전 정답!':'정답!');
   const ids=r.ids.filter(id=>probs.some(x=>x.id===id));
   if(ids.length&&ids.every(id=>id in r.res)){
     const s=u.streak;
@@ -1033,31 +1075,38 @@ function startPractice(ids){
 }
 function renderPracticeSolve(){
   const r=U().practice;if(!r){revMode='practice';return renderPractice()}
-  r.ids=r.ids.filter(id=>probs.some(p=>p.id===id));r.res||={};
+  r.ids=r.ids.filter(id=>probs.some(p=>p.id===id));r.res||={};r.retry||={};
   const ids=r.ids,curId=ids.find(id=>!(id in r.res)),el=$('#rev');
   if(curId){
     const p=probs.find(x=>x.id===curId),i=ids.indexOf(curId);
+    const retryAttempt=!!r.retry[p.id];
     el.innerHTML=`${backBtn}<div class="steps">${ids.map(id=>`<span class="${id in r.res?(r.res[id]?'o':'x'):id===curId?'c':''}"></span>`).join('')}</div>
       <div class="revq"><div class="imgwrap"><img src="${url(p)}" alt="연습 문제"></div>
       <div class="revside"><p class="hint">${i+1} / ${ids.length}번째 문제</p><h2>${esc(p.subject||'미분류')}</h2>
       ${p.tags?`<p class="hint" style="color:var(--blue)">${esc(p.tags)}</p>`:''}
+      ${retryAttempt?'<p class="hint">다시 도전이에요. 이번에는 맞혀 보세요!</p>':''}
       <p class="hint">종이에 다시 풀어 본 뒤 답을 입력하면 자동으로 채점돼요.</p>
       <div id="gradeArea" class="${p.key?'':'nokey'}">${p.key?gradeInputHTML(p.keyType==='choice',choiceN(p.key)):noKeyHTML()}</div>
-      <div id="after" hidden><p class="vres" id="resMsg"></p><p class="hint" id="resWhy"></p>${keyBox(p)}
-        <button class="pri" data-next>${i===ids.length-1?'결과 보기':'다음 문제'}</button>${aiHTML(p)}</div></div></div>`;
-    G={p,key:p.key,subject:p.subject,record:ok=>judgePractice(p,ok)};typeset(el);
+      <div id="after" hidden></div></div></div>`;
+    G={p,key:p.key,subject:p.subject,retryable:true,retryAttempt,nextText:i===ids.length-1?'결과 보기':'다음 문제',record:(ok,retry)=>judgePractice(p,ok,retry)};typeset(el);
     saveUsers();
   }else{
-    const ok=ids.filter(id=>r.res[id]).length,earned=ok*PT.ok+(ids.length-ok)*PT.no;
+    const ok=ids.filter(id=>r.res[id]).length,earned=r.earned??ok*PT.ok;
     el.innerHTML=`${backBtn}<div class="sum"><div class="revintro"><div><h1>연습 끝!</h1>
       <p>${ids.length}문제 중 ${ok}문제를 맞혔어요. 이번 연습으로 ${earned}P를 모았어요.</p>
       <div class="btns"><button class="big" data-rev="practice">다른 문제 풀기</button><button class="big dk" data-rev="home">복습 홈</button></div></div><div>${charSVG(U().eq)}</div></div>
       <div class="res">${ids.map(id=>{const p=probs.find(x=>x.id===id);return p?`<div><img src="${url(p)}" alt=""><span class="${r.res[id]?'o':'x'}">${r.res[id]?'O':'X'}</span></div>`:''}).join('')}</div></div>`;
   }
 }
-async function judgePractice(p,ok){
+async function judgePractice(p,ok,retryAttempt=false){
   const r=U().practice;if(!r||p.id in r.res)return;
-  p.reviews.push({d:today(),ok});await P.put(p);r.res[p.id]=ok;saveUsers();award(ok?PT.ok:PT.no,ok?'정답!':'다음엔 맞힐 거예요');
+  p.reviews.push({d:today(),ok});await P.put(p);r.retry||={};
+  if(!ok&&!retryAttempt){r.retry[p.id]=true;saveUsers();return}
+  if(!ok)await saveTodayWrongCopy(p);
+  delete r.retry[p.id];r.res[p.id]=ok;
+  const earned=ok?(retryAttempt?PT.retry:PT.ok):0;
+  r.earned=(r.earned||0)+earned;saveUsers();
+  if(earned)award(earned,retryAttempt?'재도전 정답!':'정답!');
 }
 $('#practicePick').addEventListener('click',e=>{
   const c=e.target.closest('[data-practice-id]');if(!c)return;
@@ -1471,9 +1520,21 @@ function gradeInputHTML(choice,n){
     <div class="btns"><button class="pri">채점하기</button><button type="button" class="ghost" data-idk>모르겠어요</button></div>
     <p class="hint" id="gradeMsg" role="status"></p></form>`;
 }
-function finish(ok,why){
-  if(!G||G.done)return;G.done=true;G.record(ok);
+async function finish(ok,why){
+  if(!G||G.done)return;
+  const g=G;g.done=true;
+  try{await g.record(ok,g.retryAttempt)}
+  catch(error){g.done=false;console.error(error);toast('답안 결과를 저장하지 못했어요');return}
   $('#gradeArea').hidden=true;$('#after').hidden=false;
+  if(g.retryable){
+    const challenge=!ok&&!g.retryAttempt,after=$('#after');
+    after.innerHTML=challenge
+      ?'<p class="vres x">틀렸어요. 정답은 아직 공개하지 않을게요.</p><p class="hint">한 번 더 풀어 보세요.</p><button class="big" data-retry>다시 도전!</button>'
+      :`<p class="vres ${ok?'o':'x'}">${ok?'정답이에요!':'아쉬워요, 오답이에요.'}</p><p class="hint" id="resultWhy"></p>${keyBox(g.p)}<button class="pri" data-next>${g.nextText||'다음 문제'}</button>${aiHTML(g.p)}`;
+    if(!challenge)$('#resultWhy').textContent=why||'';
+    typeset(after);
+    return;
+  }
   const m=$('#resMsg');m.className='vres '+(ok?'o':'x');m.textContent=ok?'정답이에요!':'아쉬워요, 오답이에요.';$('#resWhy').textContent=why||'';
 }
 $('#rev').addEventListener('submit',async e=>{
@@ -1486,13 +1547,14 @@ $('#rev').addEventListener('submit',async e=>{
 });
 $('#rev').addEventListener('click',async e=>{
   const t=e.target;
-  const pk=t.closest('[data-pick]');if(pk&&G){finish(+pk.dataset.pick===parseInt(normAns(G.key)),`내 답: ${pk.dataset.pick}번`);return}
-  if(t.closest('[data-idk]')&&G){finish(false,'모르겠어요를 골랐어요.');return}
+  const pk=t.closest('[data-pick]');if(pk&&G){await finish(+pk.dataset.pick===parseInt(normAns(G.key)),`내 답: ${pk.dataset.pick}번`);return}
+  if(t.closest('[data-idk]')&&G){await finish(false,'모르겠어요를 골랐어요.');return}
+  if(t.closest('[data-retry]')){renderReview();scrollTo(0,0);return}
   if(t.closest('[data-next]')){renderReview();scrollTo(0,0);return}
   if(t.closest('[data-selfj]')&&G?.p){const ga=$('#gradeArea');
-    ga.innerHTML=keyBox(G.p)+`<p class="hint" style="margin:14px 0 8px">맞혔나요?</p><div class="judge"><button class="y" data-self="1">맞혔어요 +${PT.ok}</button><button class="n" data-self="0">또 틀렸어요 +${PT.no}</button></div>`;
+    ga.innerHTML=keyBox(G.p)+`<p class="hint" style="margin:14px 0 8px">맞혔나요?</p><div class="judge"><button class="y" data-self="1">맞혔어요</button><button class="n" data-self="0">틀렸어요</button></div>`;
     typeset(ga);return}
-  const sj=t.closest('[data-self]');if(sj&&G?.p){await G.record(sj.dataset.self==='1');renderReview();scrollTo(0,0);return}
+  const sj=t.closest('[data-self]');if(sj&&G?.p){await finish(sj.dataset.self==='1',sj.dataset.self==='1'?'직접 맞힌 것으로 표시했어요.':'직접 틀린 것으로 표시했어요.');return}
   const ek=t.closest('[data-estk]');
   if(ek&&G?.p){const m=$('#estMsg');ek.disabled=true;m.style.color='';m.textContent='AI가 문제를 풀고 있어요… 1~2분 걸릴 수 있어요.';
     try{await fillKey(G.p);toast('AI 예상 답안을 등록했어요');renderReview()}
