@@ -977,6 +977,8 @@ function revHome(){
   <div class="modes">
     <section class="mode daily"><h2>오늘의 복습</h2><p>${dState}</p>
       <ol><li>맞히면<b>+${PT.ok}P</b></li><li>재도전에서 맞히면<b>+${PT.retry}P</b></li></ol>${dBtn}</section>
+    ${hasReviewProblems?`<section class="mode daily"><h2>원하는 문제 연습</h2><p>랜덤으로 풀거나 과목 파일을 열어 문제를 직접 골라 풀어요.</p>
+      <div class="btns"><button class="big" data-rev="practiceRandom">랜덤 문제 풀기</button><button class="big dk" data-rev="practiceChoose">원하는 문제 풀기</button></div></section>`:''}
     <section class="mode var"><h2>유사 변형 문제</h2><p>AI가 내 오답과 같은 유형의 새 문제를 만들어 줘요. 횟수 제한 없이 풀 수 있어요.</p>
       <ol><li>맞히면<b>+${PT.vok}P</b></li><li>틀리면<b>0P</b></li></ol>
       ${probs.length?`<div class="btns">${vIn?'<button class="big" data-rev="vsolve">이어서 풀기</button>':''}<button class="big ${vIn?'line':''}" data-rev="vpick">${vIn?'새로 만들기':'문제 고르기'}</button></div>`:''}
