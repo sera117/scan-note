@@ -622,6 +622,7 @@ $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='review')revMode='ho
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
 
 /* ---------- notes ---------- */
+const TODAY_WRONG='오늘 틀린 문제';
 const subjects=()=>U().subjects;
 const subOpts=(sel,extra)=>[...subjects(),...(extra&&!subjects().includes(extra)?[extra]:[])].map(s=>`<option value="${esc(s)}" ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
 let curSub='';
@@ -659,14 +660,17 @@ document.addEventListener('click',async e=>{if(!e.target.closest('[data-add-sub]
   if(view==='notes'){curSub=n;renderNotes()}else if(view==='scan'){upSub=n;renderTray()}});
 $('#subTabs').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){curSub=b.dataset.s;renderNotes()}});
 function renderNotes(){
-  const subs=subjects(), st=$('#fSt').value, q=$('#q').value.trim().toLowerCase();
-  if(curSub&&!subs.includes(curSub))curSub='';
+  const subs=subjects().filter(s=>s!==TODAY_WRONG), st=$('#fSt').value, q=$('#q').value.trim().toLowerCase();
+  if(curSub&&curSub!==TODAY_WRONG&&!subs.includes(curSub))curSub='';
+  const mainProblems=probs.filter(p=>p.subject!==TODAY_WRONG);
+  const todayWrong=probs.filter(p=>p.subject===TODAY_WRONG);
   const cnt=s=>probs.filter(p=>p.subject===s).length;
-  $('#subTabs').innerHTML=`<button data-s="" aria-pressed="${!curSub}">전체<small>${probs.length}</small></button>`
+  $('#subTabs').innerHTML=`<button data-s="" aria-pressed="${!curSub}">전체<small>${mainProblems.length}</small></button>`
+    +`<button data-s="${TODAY_WRONG}" aria-pressed="${curSub===TODAY_WRONG}">${TODAY_WRONG}<small>${todayWrong.length}</small></button>`
     +subs.map(s=>`<button data-s="${esc(s)}" aria-pressed="${s===curSub}">${esc(s)}<small>${cnt(s)}</small></button>`).join('')
     +'<button class="add" data-add-sub>+ 과목 추가</button>';
-  $('#subTools').hidden=!curSub;
-  const f=curSub, base=probs.filter(p=>!f||p.subject===f);
+  $('#subTools').hidden=!curSub||curSub===TODAY_WRONG;
+  const f=curSub, base=f===TODAY_WRONG?todayWrong:mainProblems.filter(p=>!f||p.subject===f);
   const list=base.filter(p=>(!st||(st==='done')===!!p.mastered)&&(!q||[p.subject,p.tags,p.memo,p.answer].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
   const r=U().review, rd=r&&r.date===today()?Object.keys(r.res).length+' / '+r.ids.length:'0 / 3';
   $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
