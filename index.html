@@ -524,15 +524,64 @@ const U=()=>users[me];
 const saveUsers=()=>LS.set('odap.users',users);
 
 let dbp=null, mem=null;
-function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('odap',1);r.onupgradeneeded=()=>{r.result.createObjectStore('problems',{keyPath:'id'}).createIndex('user','user')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+function db(){
+  if(dbp)return dbp;
+  dbp=new Promise((res,rej)=>{
+    const openVersion=(version)=>{
+      const r=version?indexedDB.open('odap',version):indexedDB.open('odap');
+      r.onupgradeneeded=()=>{
+        const d=r.result;
+        const s=d.objectStoreNames.contains('problems')?r.transaction.objectStore('problems'):d.createObjectStore('problems',{keyPath:'id'});
+        if(!s.indexNames.contains('user'))s.createIndex('user','user');
+      };
+      r.onsuccess=()=>{
+        const d=r.result;
+        if(!d.objectStoreNames.contains('problems')){
+          d.close();
+          openVersion(d.version+1);
+          return;
+        }
+        const s=d.transaction('problems','readonly').objectStore('problems');
+        if(!s.indexNames.contains('user')){
+          d.close();
+          openVersion(d.version+1);
+          return;
+        }
+        res(d);
+      };
+      r.onerror=()=>rej(r.error);
+      r.onblocked=()=>rej(new Error('문제 저장소가 다른 탭에서 열려 있어요'));
+    };
+    openVersion(null);
+  });
+  return dbp;
+}
 async function tx(mode,fn){
-  if(!mem){try{await db()}catch{mem=new Map();toast('이 브라우저에선 문제를 영구 저장할 수 없어요')}}
+  if(!mem){
+    try{await db()}
+    catch(error){mem=new Map();console.error(error);toast('이 브라우저에선 문제를 영구 저장할 수 없어요')}
+  }
   if(mem) return fn(null);
   const d=await db();
-  return new Promise((res,rej)=>{const t=d.transaction('problems',mode);let out;const r=fn(t.objectStore('problems'));if(r)r.onsuccess=()=>out=r.result;t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)});
+  return new Promise((res,rej)=>{
+    let t;
+    try{t=d.transaction('problems',mode)}
+    catch(error){mem=new Map();rej(error);return}
+    let out;
+    let r=null;
+    try{r=fn(t.objectStore('problems'))}
+    catch(error){rej(error);return}
+    if(r)r.onsuccess=()=>out=r.result;
+    t.oncomplete=()=>res(out);
+    t.onerror=()=>rej(t.error);
+    t.onabort=()=>rej(t.error||new Error('문제 저장 트랜잭션이 중단됐어요'));
+  });
 }
 const P={
-  all:()=>tx('readonly',s=>s?s.index('user').getAll(me):null).then(r=>mem?[...mem.values()].filter(p=>p.user===me):r||[]),
+  all:()=>tx('readonly',s=>s?s.index('user').getAll(me):null).then(r=>{
+    const items=mem?[...mem.values()].filter(p=>p.user===me):r||[];
+    return items.map(p=>{p.reviews=Array.isArray(p.reviews)?p.reviews:[];p.vars=Array.isArray(p.vars)?p.vars:[];return p});
+  }),
   put:p=>tx('readwrite',s=>s?s.put(p):mem.set(p.id,p)&&null),
   reassign:(from,to)=>tx('readwrite',s=>{
     if(!s){for(const p of mem.values())if(p.user===from)p.user=to;return null}
@@ -801,7 +850,7 @@ function renderNotes(){
   const r=todaySet(), rd=r?Object.keys(r.res).length+' / '+r.ids.length:`0 / ${probs.length}`;
   $('#stats').innerHTML=[[base.length,(f?'':'전체 ')+'문제'],[base.filter(p=>!p.mastered).length,'복습 중',1],[base.filter(p=>p.mastered).length,'완료'],[rd,'오늘 복습']]
     .map(([n,l,h])=>`<div class="${h?'hot':''}"><b>${n}</b><span>${l}</span></div>`).join('');
-  $('#grid').innerHTML=list.map(p=>{const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
+  $('#grid').innerHTML=list.map(p=>{p.reviews=Array.isArray(p.reviews)?p.reviews:[];const ok=p.reviews.filter(x=>x.ok).length;return `<button class="card" data-id="${esc(p.id)}">
     <span class="thumb"><img src="${url(p)}" alt="" loading="lazy"></span>
     <span class="meta"><span class="row"><b class="chip">${esc(p.subject||'미분류')}</b>${p.mastered?'<span class="ok">완료</span>':''}</span>
     ${p.tags?`<span class="tags">${esc(p.tags)}</span>`:''}<span class="memo">${esc(p.memo||'메모 없음')}</span>
@@ -816,6 +865,7 @@ $('#grid').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)o
 let detId=null;
 function openDetail(id){
   const p=probs.find(x=>x.id===id);if(!p)return;detId=id;
+  p.reviews=Array.isArray(p.reviews)?p.reviews:[];
   $('#detImg').src=url(p);const f=$('#detForm');f.elements.subject.innerHTML=subOpts(p.subject,p.subject);
   ['subject','tags','memo','answer','key'].forEach(k=>f.elements[k].value=p[k]||'');f.elements.ktype.value=p.keyType||'short';
   f.dataset.ksrc=p.keySrc||'';keyNote(f,p.keySrc==='ai'?'AI 예상 답안이에요. 맞는지 확인해 주세요.':'');
@@ -1029,9 +1079,15 @@ async function saveTodayWrongCopy(p){
 }
 async function judge(p,ok,rerender=true,retryAttempt=false){
   const u=U(),r=todaySet();if(!r||p.id in r.res)return;
-  p.reviews.push({d:today(),ok});await P.put(p);
+  p.reviews=Array.isArray(p.reviews)?p.reviews:[];
+  p.reviews.push({d:today(),ok});
+  try{await P.put(p)}
+  catch(error){console.error(error);toast('문제 복습 기록 저장에 실패했어요')}
   if(!ok&&!retryAttempt){r.retry[p.id]=true;saveUsers();return}
-  if(!ok)await saveTodayWrongCopy(p);
+  if(!ok){
+    try{await saveTodayWrongCopy(p)}
+    catch(error){console.error(error);toast('오늘 틀린 문제 사본 저장에 실패했어요')}
+  }
   delete r.retry[p.id];r.res[p.id]=ok;
   const earned=ok?(retryAttempt?PT.retry:PT.ok):0;
   r.earned=(r.earned||0)+earned;saveUsers();
@@ -1114,9 +1170,16 @@ function renderPracticeSolve(){
 }
 async function judgePractice(p,ok,retryAttempt=false){
   const r=U().practice;if(!r||p.id in r.res)return;
-  p.reviews.push({d:today(),ok});await P.put(p);r.retry||={};
+  p.reviews=Array.isArray(p.reviews)?p.reviews:[];
+  p.reviews.push({d:today(),ok});
+  try{await P.put(p)}
+  catch(error){console.error(error);toast('문제 복습 기록 저장에 실패했어요')}
+  r.retry||={};
   if(!ok&&!retryAttempt){r.retry[p.id]=true;saveUsers();return}
-  if(!ok)await saveTodayWrongCopy(p);
+  if(!ok){
+    try{await saveTodayWrongCopy(p)}
+    catch(error){console.error(error);toast('오늘 틀린 문제 사본 저장에 실패했어요')}
+  }
   delete r.retry[p.id];r.res[p.id]=ok;
   const earned=ok?(retryAttempt?PT.retry:PT.ok):0;
   r.earned=(r.earned||0)+earned;saveUsers();
@@ -1538,7 +1601,15 @@ async function finish(ok,why){
   if(!G||G.done)return;
   const g=G;g.done=true;
   try{await g.record(ok,g.retryAttempt)}
-  catch(error){g.done=false;console.error(error);toast('답안 결과를 저장하지 못했어요');return}
+  catch(error){
+    g.done=false;
+    console.error(error);
+    toast('답안 결과를 저장하지 못했어요');
+    const ansForm=$('#ansForm');
+    if(ansForm){const btn=ansForm.querySelector('.pri');if(btn)btn.disabled=false;
+      const msg=$('#gradeMsg');if(msg)msg.textContent='답안 저장에 실패했어요. 다시 채점해 주세요.';}
+    return
+  }
   $('#gradeArea').hidden=true;$('#after').hidden=false;
   if(g.retryable){
     const challenge=!ok&&!g.retryAttempt,after=$('#after');
@@ -1555,7 +1626,9 @@ async function finish(ok,why){
 }
 $('#rev').addEventListener('submit',async e=>{
   if(e.target.id!=='ansForm')return;e.preventDefault();
-  const user=$('#myAns').value.trim();if(!user||!G||G.done)return;
+  const user=$('#myAns').value.trim();
+  if(!G||G.done)return;
+  if(!user){const msg=$('#gradeMsg');if(msg)msg.textContent='답을 입력해 주세요.';return}
   const btn=e.target.querySelector('.pri'),msg=$('#gradeMsg');btn.disabled=true;msg.style.color='';
   if(!localMatch(G.key,user)&&hasAI())msg.textContent='표기가 달라 AI가 같은 답인지 확인하는 중이에요…';
   try{const r=await gradeShort(G.key,user,G.subject);finish(r.ok,`내 답: ${user}`+(r.how==='ai'&&r.reason?` · AI 판정: ${r.reason}`:''))}
